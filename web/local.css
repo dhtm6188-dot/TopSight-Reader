@@ -1,0 +1,361 @@
+.reader-head {
+  height: 64px !important;
+  min-height: 64px !important;
+  padding: 0 max(40px, calc((100vw - 1280px) / 2)) !important;
+  background: var(--bg);
+  gap: 30px;
+}
+.reader-main-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.reader-main-nav > a {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+}
+.reader-head-right,
+.reader-brand {
+  flex: none;
+}
+#api-open {
+  padding: 0 14px;
+  height: 36px;
+  color: var(--accent);
+  font-weight: 600;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.local-dialog {
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: min(500px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px;
+  box-shadow: 0 12px 60px #14121b24;
+  font-size: 14px;
+}
+.local-dialog::backdrop {
+  background: #17171a61;
+}
+.local-dialog h2 {
+  font-size: 21px;
+  margin: 0;
+}
+.local-dialog p,
+.local-formulas p,
+#formulapastestatus {
+  font-size: 13px;
+  text-align: justify;
+  line-height: 1.75;
+  color: var(--muted);
+  margin: 12px 0;
+}
+.local-dialog label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.local-dialog input:not([hidden]),
+.local-formulas textarea {
+  display: block;
+  box-sizing: border-box;
+  border-radius: 8px;
+  outline: none;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.local-dialog input:focus,
+.local-formulas textarea:focus {
+  border-color: var(--accent);
+}
+.local-dialog button,
+.local-item button {
+  cursor: pointer;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  padding: 8px 12px;
+}
+.local-dialog button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.local-dialog [data-close] {
+  border: none;
+  font-size: 22px;
+  padding: 0 6px;
+}
+.local-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.local-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.local-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.local-fields label {
+  min-width: 0;
+  margin: 0;
+}
+#api-status,
+#library-status {
+  font-size: 13px;
+  color: var(--accent);
+  line-height: 1.6;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.local-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding: 10px 0 0;
+}
+.local-item button {
+  font-size: 12px;
+  padding: 6px;
+}
+.local-item button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 14px;
+}
+.local-item small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 4px;
+}
+.local-item button:hover,
+.local-formulas button:hover {
+  color: var(--accent);
+}
+.local-formulas {
+  margin: 12px 0;
+}
+#formulapasteeditor {
+  padding: 14px 4px;
+}
+#formulapastepreview {
+  overflow: auto;
+}
+#readinghistorymenu {
+  padding: 14px;
+  max-height: min(440px, 60vh);
+  overflow: auto;
+}
+#readinghistorymenu .local-item {
+  margin-top: 6px;
+  padding-top: 5px;
+}
+#readinghistorymenu .local-item button {
+  width: auto;
+}
+#readinghistorymenu .local-item button:first-child {
+  flex: 1;
+}
+#readinghistorymenu .local-row button {
+  font-size: 12px;
+  flex: none;
+}
+@media (max-width: 980px) {
+  .reader-head {
+    padding: 0 12px !important;
+    gap: 12px;
+  }
+  .reader-main-nav {
+    gap: 18px;
+  }
+  .reader-head-right {
+    gap: 8px;
+  }
+  #api-open {
+    padding: 0 8px;
+  }
+  .reader-brand b {
+    display: inline;
+  }
+}
+@media (max-width: 520px) {
+  .local-dialog {
+    padding: 16px;
+  }
+  .local-dialog button {
+    padding: 7px 8px;
+  }
+  .reader-main-nav > a {
+    font-size: 14px;
+  }
+  .reader-main-nav .on {
+    order: -1;
+  }
+  .reader-head {
+    gap: 10px;
+  }
+  .reader-brand {
+    gap: 4px;
+  }
+  .reader-brand b {
+    font-size: 17px;
+  }
+  .reader-mark {
+    width: 25px;
+  }
+  .reader-head-right {
+    gap: 4px;
+  }
+}
+/* Float bookmarks in the margin without covering the first line. */
+body.academic-reading .flow-pair-head > .reader-bookmark-mark {
+  left: auto;
+  right: calc(100% + 4px);
+  top: 0;
+  transform: none;
+}
+body.academic-reading .flow-pair-head > .reader-bookmark-mark .reader-bookmark-flag {
+  padding: 3px;
+  min-height: 20px;
+}
+body.academic-reading .flow-pair-head > .reader-bookmark-mark .reader-bookmark-flag span,
+body.academic-reading .flow-pair-head > .reader-bookmark-mark .reader-bookmark-remove {
+  display: none;
+}
+body.academic-reading .flow-pair-head > .reader-bookmark-mark:focus-within .reader-bookmark-remove,
+body.academic-reading .flow-pair-head > .reader-bookmark-mark:hover .reader-bookmark-remove {
+  display: inline-block;
+}
+@media (max-width: 520px) {
+  .document-side .docbar {
+    padding: 8px 6px !important;
+    column-gap: 5px !important;
+    row-gap: 9px !important;
+  }
+  .docbar #export,
+  .docbar #readinghistory {
+    font-size: 0 !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    padding: 0 !important;
+  }
+  .docbar #export:after,
+  .docbar #readinghistory:after {
+    font-size: 12px !important;
+    font-weight: 600;
+  }
+  .docbar #export:after {
+    content: '导出';
+  }
+  .docbar #readinghistory:after {
+    content: '记录';
+  }
+  .docbar #readinghistory .reader-history-label {
+    display: none !important;
+  }
+  .docbar #readinghistorymenu {
+    position: fixed;
+    top: 155px;
+    left: 8px;
+    right: 8px;
+    max-height: 56dvh;
+    width: auto;
+    z-index: 310;
+  }
+  .docbar #pageno {
+    min-width: 46px;
+    padding: 0 4px;
+  }
+  .docbar .toolbtn,
+  .docbar #academic-original,
+  .docbar #academic-translation-only {
+    padding-inline: 5px !important;
+    min-width: 30px;
+  }
+  .dropcard {
+    max-height: calc(100% - 20px);
+    overflow: auto;
+    padding-block: 24px !important;
+  }
+  .dropcard .dropicon {
+    margin-bottom: 12px;
+  }
+  .dropcard h1 {
+    margin-bottom: 6px;
+  }
+  .dropcard .scanstatus:empty {
+    min-height: 0;
+    margin: 6px auto;
+  }
+  .side-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+#pageno {
+  cursor: pointer;
+}
+@media (min-width: 521px) {
+  .reader-main-nav .on {
+    position: relative;
+    text-decoration: none !important;
+    border-bottom-color: transparent !important;
+  }
+  .reader-main-nav a.on:after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 11px;
+    height: 3px;
+    background: var(--accent);
+    border-radius: 4px;
+  }
+  .reader-main-nav a {
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+#edition-help a { color:var(--accent); text-underline-offset:3px; }

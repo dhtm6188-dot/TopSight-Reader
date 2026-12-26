@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:* blob: data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TopSight Reader</title>
+<meta name="description" content="Read PDF papers and slides, take notes, explore bilingual translations and export equations. Try a sample without an API key.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="ui2.css"><link rel="stylesheet" href="vendor/katex/dist/katex.min.css"><link rel="stylesheet" href="reader.css"><link rel="stylesheet" href="local.css"><link rel="stylesheet" href="bilingual.css">
+<script src="vendor/katex/dist/katex.min.js"></script><script src="vendor/katex/dist/contrib/copy-tex.min.js"></script><script src="display.js"></script></head>
+<body>
+<header class="reader-head">
+  <a class="reader-brand" href="./" aria-label="TopSight PDF reader"><span class="reader-mark" aria-hidden="true"><svg viewBox="16 8 82 80" fill="none"><circle cx="73" cy="32" r="20" fill="#b8985c" opacity=".08"/><polyline points="22,80 41,64 55,69 73,33" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="22" cy="80" r="2.6" fill="currentColor" opacity=".78"/><circle cx="41" cy="64" r="3.1" fill="currentColor" opacity=".9"/><circle cx="55" cy="69" r="3.5" fill="currentColor"/><path d="M89,13 L90,16.3 L94,17.5 L90,18.7 L89,22 L88,18.7 L84,17.5 L88,16.3 Z" fill="#c7a566" opacity=".7"/><path d="M73,15 L76.3,28.7 L90,32 L76.3,35.3 L73,49 L69.7,35.3 L56,32 L69.7,28.7 Z" fill="#a9863f"/><path d="M73,23 L74.9,29.4 L83,32 L74.9,34.6 L73,41 L71.1,34.6 L63,32 L71.1,29.4 Z" fill="#cfa869"/><circle cx="73" cy="32" r="2" fill="#fbe6c8"/></svg></span><b>TopSight</b></a>
+<nav class="reader-main-nav" aria-label="Main navigation">
+<a href="#" id="library-open">Library</a>
+<a class="on" href="#" id="go-reader">Reader</a>
+<a href="#" id="go-formula">Equation OCR</a>
+<a href="#" id="go-backup">Backups</a>
+<a href="#" id="demo">Demo</a>
+<a id="source-link" href="https://github.com/dhtm6188-dot/TopSight-Reader" target="_blank" rel="noopener noreferrer" aria-label="GitHub · Source code · AGPL-3.0-only">GitHub ↗</a>
+</nav>
+
+  <div class="reader-head-right">
+    <button id="readertheme" class="reader-theme" type="button" title="Light / dark mode" aria-label="Toggle light and dark modes"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg></button>
+<button id="language" class="toolbtn" type="button" lang="zh-CN" aria-label="Switch language">CN</button>
+<button id="api-open" type="button" class="toolbtn">API settings</button>
+  </div>
+</header>
+<main class="desk">
+  <section class="document-side">
+    <div class="docbar">
+      <div id="docname" class="docname">No document open</div>
+      <span id="pageno" class="pageno">— / —</span><button id="guidereturn" class="guide-return" type="button" hidden>Back to guide</button><button id="bilingualtoggle" class="toolbtn" type="button" hidden disabled aria-pressed="false">Bilingual reading</button>
+      <button id="undo" class="toolbtn" disabled title="Undo highlight or note" aria-label="Undo highlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5v-4"/><path d="M5.5 7.2A8 8 0 1 1 5 16"/></svg></button>
+      <button id="redo" class="toolbtn" disabled title="Redo highlight or note" aria-label="Redo highlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7h4v-4"/><path d="M18.5 7.2A8 8 0 1 0 19 16"/></svg></button>
+      <button id="zoomout" class="toolbtn" disabled aria-label="Zoom out">−</button>
+      <button id="zoomin" class="toolbtn" disabled aria-label="Zoom in">＋</button>
+      <button id="fulltextsearch" class="toolbtn" disabled title="Find text in this document" aria-label="Search document">Find</button>
+      <button id="export" class="toolbtn exportbtn" disabled title="Export PDF" aria-label="Export PDF">Export PDF</button>
+      <div class="reader-reading-history-wrap docbar-history-wrap"><button id="readinghistory" aria-label="Recent files" class="toolbtn reader-reading-history docbar-reading-history" type="button" aria-expanded="false"><span class="reader-history-label">Recent files</span></button><div id="readinghistorymenu" class="reader-history-menu" role="menu"></div><input id="readinghistoryfile" class="reader-history-file" type="file" accept=".pdf,application/pdf" aria-label="Choose the original PDF again"></div>
+      <label id="switchdocument" class="toolbtn replace-document" title="Open another file from this device">Open file<input id="filetop" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden></label>
+    </div>
+    <div id="bilingualloading" class="bilingual-loading" role="status" hidden>Translating this page…</div>
+    <div id="viewer" class="viewer">
+      <div id="errorbar" class="errorbar" role="status" aria-live="polite"><span class="status-orb" aria-hidden="true"></span><span class="status-text"></span></div>
+      <div id="dropzone" class="dropzone"><div class="dropcard"><div class="dropicon"></div><h1>Open a paper or slides</h1><p>PDFs and notes stay in this browser. Word and PowerPoint files need the local app and LibreOffice.</p><p id="scanstatus" class="scanstatus"></p><label class="uploadbtn">Choose a file<input id="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"></label></div></div>
+      <div id="pages" class="pages" hidden></div>
+    </div>
+    <div id="bilingualview" aria-label="Continuous bilingual view"><div class="bilingual-reader-bar"><strong>Bilingual reading</strong><span id="bilingualpageno">— / —</span></div><div id="bilingualpaper" class="bilingual-paper"></div></div>
+  </section>
+  <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the document and assistant panes" aria-valuemin="35" aria-valuemax="70" aria-valuenow="60" tabindex="0" title="Drag to resize. Double-click to reset."></div>
+  <aside class="chat-side" data-panel="chat">
+    <div class="assistant-head"><div class="assistant-heading"><div class="assistant-title">Reading assistant</div><div class="assistant-sub">Ask about this paper or start a discussion</div></div><div class="side-tabs" role="tablist" aria-label="Reading tools"><button id="chattab" class="active" role="tab" aria-selected="true">Chat</button><button id="guidetab" role="tab" aria-selected="false" hidden>Guide</button><button id="translationstab" role="tab" aria-selected="false">Translations <em id="translationcount">0</em></button><button id="formulastab" role="tab" aria-selected="false">Equations <em id="formulacount">0</em></button><button id="notestab" role="tab" aria-selected="false">Notes <em id="notecount">0</em></button></div></div>
+    <div class="scope"><div class="scope-head"><span id="scopelabel" class="scope-label">Ask about</span><div class="scope-actions"><button id="scopetoggle" class="scope-toggle" type="button">Expand</button><button id="clear" class="scope-clear" title="Clear selection" aria-label="Clear selection">×</button></div></div><div id="scopecard" class="scope-card">Ask about the page or select a passage to focus your question.</div></div>
+    <div id="chatpanel" class="side-panel chat-panel" role="tabpanel"><div id="chatlog" class="chatlog"><div id="welcome" class="welcome"><div class="reader-start"><div class="reader-start-head"><div class="reader-start-eyebrow">GET STARTED</div><h2>Read and ask side by side</h2><p>Ask a question without losing your place in a paper or lecture.</p></div><div class="reader-start-guide-slot"></div><section class="reader-start-detail"><div class="reader-start-label">CLOSE READING</div><h3>Select a passage</h3><p>Highlight a sentence, ask about a figure or turn on live translation to read a passage in another language.</p><div class="reader-start-hint">Select text on the left or ask a question below <span aria-hidden="true">↗</span></div></section></div></div></div></div>
+    <div id="guidepanel" class="side-panel guide-panel" role="tabpanel" hidden><div class="guide-head"><strong>Reading guide</strong><a id="guideexport" href="#" hidden>Export to Word ↗</a></div><p id="guidesaved" class="guide-saved" hidden>The guide is saved with this paper in your browser.</p><div id="guidestate" class="guide-state" role="status" aria-live="polite">Open a paper to generate a reading guide.</div><button id="guideaction" class="guide-action" type="button" hidden>Create guide</button><article id="guidecontent" class="guide-content" hidden></article></div>
+    <div id="translationspanel" class="side-panel notes-panel" role="tabpanel" hidden><div class="notes"><div class="formula-panel-toolbar"><strong>Saved translations</strong><button id="translationbatchtoggle" class="formula-batch-toggle" type="button" disabled aria-pressed="false" title="Select translations to export to Word">Export to Word</button></div><div id="translationbatchbar" class="formula-batch-bar" hidden><span id="translationbatchcount">0 selected</span><button id="translationbatchall" type="button">Select all</button><button id="translationbatchword" type="button" disabled>Export to Word</button><button id="translationbatchcancel" type="button">Cancel</button></div><div id="translationlist"></div></div></div>
+    <div id="formulaspanel" class="side-panel notes-panel" role="tabpanel" hidden><div class="notes formula-notes-scroll"><div class="formula-panel-toolbar"><strong>Saved equations</strong><div class="formula-panel-tools"><button id="formulabatchtoggle" class="formula-batch-toggle" type="button" disabled aria-pressed="false" title="Select equations to export to Word">Export to Word</button><button id="formulacontinue" class="formula-continue" type="button" disabled aria-pressed="false">Extract another</button></div></div><div id="formulabatchbar" class="formula-batch-bar" hidden><span id="formulabatchcount">0 selected</span><button id="formulabatchall" type="button">Select all</button><button id="formulabatchcopy" type="button" disabled>Copy selection</button><button id="formulabatchword" type="button" disabled>Export selected</button><span id="formulabatchexportstatus" class="formula-batch-export-status" role="status" hidden></span></div><div class="local-formulas">
+<button class="toolbtn" id="formulaupload">Upload image</button><input id="formulauploadfile" hidden type="file" accept="image/png,image/jpeg,image/webp">
+<button class="toolbtn" id="formulapaste">Paste LaTeX</button>
+<div id="formulapasteeditor" hidden>
+<strong id="formulapastetitle"></strong><p id="formulapastehint"></p>
+<textarea id="formulapasteinput" rows="4" aria-label="LaTeX source"></textarea>
+<div id="formulapastepreview"></div><div id="formulapastestatus" role="status"></div>
+<div class="local-row"><button id="formulapastecancel" class="toolbtn">Cancel</button><button id="formulapastesave" class="toolbtn">Save equation</button></div>
+</div></div>
+
+<div id="formulalist"></div></div></div>
+    <div id="notespanel" class="side-panel notes-panel" role="tabpanel" hidden><div id="notes" class="notes"><div id="noteeditor" class="note-editor" hidden><div class="note-editor-head"><strong id="noteeditortitle">Add note</strong><button id="noteeditorclose" class="note-editor-close" type="button" aria-label="Close note editor">×</button></div><textarea id="noteeditorinput" maxlength="12000" placeholder="Write a note, question or revision…"></textarea><div class="note-editor-actions"><button id="noteeditorcancel" type="button">Cancel</button><button id="noteeditorbookmark" type="button">Bookmark</button><button id="noteeditorsave" class="primary" type="button">Save note</button></div></div><div id="notelist"></div></div></div>
+    <section id="fulltextsearchpanel" class="fulltext-search" hidden aria-label="Search this document"><div class="fulltext-search-head"><input id="fulltextsearchinput" type="search" placeholder="Search the text and footnotes"><button id="fulltextsearchclose" class="fulltext-search-close" type="button" aria-label="Close search">×</button></div><div id="fulltextsearchmeta" class="fulltext-search-meta">Type a word or phrase to search this PDF.</div><div id="fulltextsearchresults" class="fulltext-search-results"></div></section>
+    <div class="composer"><div class="model-switch" role="radiogroup" aria-label="Chat mode"><button id="modelquick" class="active" type="button" role="radio" aria-checked="true"><strong>Quick reply</strong></button><button id="modeldeep" type="button" role="radio" aria-checked="false"><strong>In-depth reply</strong></button></div><div class="quick"><button id="livetranslatetoggle" class="live-translate-toggle" type="button" aria-pressed="false" title="Translate text as you select it"><strong>Live translation</strong><span>Turn on to translate selections</span></button><button id="visualbox" class="visual-box-button" type="button" disabled aria-pressed="false" title="Draw a box around a figure or table, then ask about it below"><strong>Select a figure</strong><span>Select all or part of it</span></button><button id="formulabox" class="formula-box-button" type="button" disabled aria-pressed="false" title="Draw a box around one equation or a vertical group of equations"><strong>Extract equation</strong><span>Draw a box to extract an equation</span></button></div><div class="askrow"><textarea id="question" placeholder="Ask about this document…" disabled></textarea><button id="send" class="send" disabled>Send</button></div></div>
+  </aside>
+</main>
+<div id="selectiontools" class="selection-tools"><button data-act="ask">Ask</button><button data-act="highlight">Highlight</button><button data-act="note">Add note</button><button data-act="bookmark">Bookmark</button><button data-act="pair" hidden>Link translation</button></div>
+<div id="translationhighlighttools" class="translation-highlight-tools"><button class="primary" data-act="sentence">Highlight sentence</button><button data-act="selection">Highlight selection</button><button data-act="cancel">Cancel</button></div>
+<div id="notepopover" class="note-popover"><div class="note-popover-head"><b id="poplabel"></b><button id="popexpand" class="note-expand" type="button">Read full note →</button></div><div id="poptext" class="note-popover-text"></div></div>
+<dialog id="settings" class="local-dialog" aria-labelledby="settings-title">
+<form id="settings-form" autocomplete="off" method="dialog">
+<div class="local-row"><h2 id="settings-title">API settings</h2><button type="button" data-close aria-label="Close">×</button></div>
+<p>Use a Chat Completions compatible API. Reading and notes work without a key.</p>
+<label>API endpoint<input id="endpoint" type="url" placeholder="https://api.example.com/v1" required></label>
+<label>API Key<input type="password" id="secret" placeholder="Optional for a local model without authentication" autocomplete="new-password"></label>
+<div class="local-fields"><label>Quick model<input id="fast" placeholder="Model ID" required></label><label>In-depth model<input id="deep" placeholder="Defaults to the quick model"></label></div>
+<label>Vision model<input id="vision" placeholder="For figures and equations. Defaults to the active model."></label>
+<label class="target-label">Translate into<select id="translation-target"><option value="en">English</option><option value="zh">简体中文</option></select></label>
+<p>Questions may send relevant passages, page images and up to six recent exchanges. Live translation sends selected text. Bilingual mode requests pages as you read. Your provider may charge for these requests.</p>
+<p id="route-help"></p>
+<p id="edition-help"><a href="https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest" target="_blank" rel="noopener noreferrer">Download local edition</a> · <a href="https://github.com/dhtm6188-dot/TopSight-Reader/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0-only</a></p>
+<div id="api-status" role="status"></div>
+<div class="local-row"><button type="button" id="forget">Clear settings</button><button id="api-test" type="button">Test connection</button><button class="primary">Save settings</button></div>
+</form></dialog>
+<dialog id="library" class="local-dialog" aria-labelledby="library-title">
+<div class="local-row"><h2 id="library-title">Library</h2><button data-close aria-label="Close">×</button></div>
+<p>Files and notes live in this browser. Download a backup before clearing site data or switching devices. Backups include the original PDF and are unencrypted.</p>
+<div class="local-row"><button id="pick-document" class="primary">Open document</button><button id="restore">Import backup</button><button id="backup">Back up this paper</button></div>
+<input id="archive" type="file" hidden accept=".tsreader">
+<div id="books"></div><p id="library-status" role="status"></p>
+</dialog>
+
+<dialog id="formulaDeleteDialog" class="formula-delete-dialog" aria-labelledby="formulaDeleteTitle" aria-describedby="formulaDeleteDescription"><h2 id="formulaDeleteTitle">Delete this equation?</h2><time id="formulaDeleteTime"></time><p id="formulaDeleteDescription">This will remove the equation from your local reading history.</p><div class="dialog-actions"><button id="formulaDeleteCancel" type="button" autofocus>Cancel</button><button id="formulaDeleteConfirm" class="primary" type="button">Confirm deletion</button></div></dialog>
+<script src="language.js"></script><script src="controls.js"></script><script type="module" src="reader.js"></script></body></html>

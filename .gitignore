@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+web/vendor/
+node_modules/
+*.tsreader
+*.pdf
+*.sqlite*
+.env*
+*.log
+/site-build/
+*.zip
+*.pptx
+*.ppt
+*.doc
+*.docx
+.venv/

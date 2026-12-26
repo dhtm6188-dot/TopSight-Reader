@@ -1,0 +1,27 @@
+name: Reader issue / 阅读台问题
+description: Share a minimal example. 请提供脱敏示例。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples. Do not upload credentials, personal data or private documents.
+        请用自制示例替换原稿，不要上传密钥、真实用户数据或未公开文档。
+  - type: textarea
+    id: input
+    attributes:
+      label: Minimal input and steps / 最小输入和操作步骤
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / 预期和实际结果
+      description: Tell us whether the issue affects the web or local edition. 请说明是网页版还是本机版。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, browser and software versions / 系统、浏览器和软件版本
