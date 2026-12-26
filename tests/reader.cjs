@@ -92,6 +92,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
   }
   async function configure(p) {
     await click(p, '#api-open');
+    await p.selectOption('#provider', 'custom');
     await p.fill('#endpoint', endpoint);
     await p.fill('#secret', key);
     await p.fill('#fast', 'fast');

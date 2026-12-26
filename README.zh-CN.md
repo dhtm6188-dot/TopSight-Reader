@@ -49,7 +49,21 @@ python3 serve.py
 
 ![API 设置](docs/settings-zh.png)
 
-在右上角「API 设置」填写兼容 Chat Completions 的接口根地址或完整地址，例如 `https://api.example.com/v1`。支持 HTTPS 和本机的 HTTP 接口。填入服务商的密钥和实际模型 ID。本机免密模型可以留空密钥。测试连接会向快速模型发送一句简短问候，可能产生少量费用。点击「保存设置」后才会用于阅读。
+1. 在右上角点 **API 设置**，选服务商。接口地址和四项模型会自动填好。使用其他兼容 Chat Completions 的接口时，选「自定义接口」。
+2. 粘贴你自己的密钥，选翻译目标语言。用本机 Ollama 可以免填密钥。英文论文需要中文译文时，选「简体中文」。
+3. 单独检测需要的功能，或确认「全部检测」。每项发送一个自制短句或图片，最多 7 次请求，不读当前论文。服务商可能收费。点 **保存设置** 后开始使用。只阅读、写批注或粘贴 LaTeX 导出 Word，无需配置。
+
+### 顶见推荐搭配
+
+这是给开源版用户的公开建议。按自己账号已开通的模型选择。检测通过只代表当前样例符合预期，重要公式请对照原图。
+
+| 服务商 | 快速问答、翻译 | 深度问答、导读 | 公式识别、图表、扫描页 |
+| --- | --- | --- | --- |
+| [阿里云百炼·北京](https://help.aliyun.com/zh/model-studio/get-api-key) | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) |
+| [OpenAI](https://platform.openai.com/api-keys) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | gpt-5.4-mini |
+| [本机 Ollama](https://docs.ollama.com/api/openai-chat-completions) | qwen3-vl:4b | qwen3-vl:4b | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+
+**中文阅读入门**建议先试百炼北京预设。其他地域请按[官方说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)填写同地域的接口与密钥。**不便外发的材料**建议在本机启动 Ollama，运行 `ollama pull qwen3-vl:4b`，再选「本机模型」。请先确认电脑能运行该模型。如果只有文字模型，请留空视觉栏。双语和导读要求模型按指定格式返回 JSON，若只有这两项失败，可换相应的模型单独重测。
 
 | 功能 | 使用的模型与材料 |
 |---|---|
@@ -59,9 +73,9 @@ python3 serve.py
 | 双语、仅译文 | 根据本机文字层分段，按阅读位置分批请求并缓存译文。可能预读相邻页。复杂多栏、跨页图表和扫描件需对照原文。 |
 | 辅助导读 | 确认后发送抽取的各页文字摘录，至多约三万字。模型生成导读，能匹配原文的证据提供页码跳转。 |
 
-深度模型留空时沿用快速模型。视觉模型留空时使用当前模式的模型。只配置文字模型可做文字阅读任务。未配置 API 时不会自动请求模型。读者自行承担接口费用。请只使用可信接口，确保文献可发送给所选服务商。
+一套设置共用一个接口。深度和翻译留空时分别使用快速模型。未填写视觉模型时不发送图片。只发送有权分享的材料，实际费用取决于你的服务商。
 
-本机版通过本机服务转发模型请求。静态版由浏览器直连，接口必须允许网页跨域访问。密钥只在页面会话内使用，刷新后需重新输入。接口地址和模型名保存在本地偏好中，请勿把密钥放入这几个字段。不要在公共设备上使用个人密钥。
+**保护密钥**　私人密钥和未发表的论文建议用[本机版](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest)。网页直连要求服务商允许浏览器跨域访问。本机版由本机服务转发请求，选择云模型仍会把必要材料发送给该服务商。阅读台仅记住服务商预设和目标语言，密钥、自定义地址与编辑过的模型名在刷新后需重填。切换服务商会清空密钥输入框。不要在地址或公开 Issue 里粘贴密钥。可参考 [OpenAI 密钥安全建议](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)。
 
 ## 存储与迁移
 
@@ -82,6 +96,7 @@ node tests/languages.cjs
 node tests/reader.cjs
 node tests/reading.cjs
 node tests/model.cjs
+node tests/setup.cjs
 python3 tests/subpath.py
 ```
 

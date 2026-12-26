@@ -1,8 +1,18 @@
+import {
+  presets,
+  roles,
+  checks,
+  checkLabels,
+  modelFor,
+  supportsImages,
+  visionWarning,
+  runProbe,
+} from './setups.js';
 // Session-only credentials. Neither settings nor authorization headers enter the library.
 export const localMode = location.origin === 'http://127.0.0.1:18746';
 const byId = (id) => document.getElementById(id);
-const fields = ['endpoint', 'fast', 'deep', 'vision'];
-const preferenceKey = 'reader.model.preferences.v1';
+const fields = ['endpoint', 'fast', 'deep', 'translation', 'vision'];
+
 let config = null;
 const dialog = byId('settings'),
   status = byId('api-status');
@@ -54,103 +64,331 @@ function readForm() {
     throw Error(trUI('Enter an API key.', '请填写 API Key。'));
   check(JSON.stringify(values), key);
   if (/\s/.test(key)) throw Error(trUI('Remove spaces from the key.', '密钥中不能包含空白字符。'));
-  return { ...values, key, url: url.href };
+  const preset = presets()[provider.value];
+  if (provider.value !== 'custom' && values.endpoint !== preset.endpoint)
+    throw Error(trUI('Select the provider again.', '请重新选择服务商。'));
+  return { ...values, provider: provider.value, key, url: url.href };
+}
+let testing = null;
+const provider = byId('provider'),
+  dest = byId('destination'),
+  target = byId('translation-target');
+const values = () => Object.fromEntries(fields.map((id) => [id, byId(id).value.trim()]));
+const make = (tag, cls, text = '') => {
+  const el = document.createElement(tag);
+  el.className = cls;
+  el.textContent = text;
+  return el;
+};
+const presetKey = 'reader.preset.v2';
+try {
+  localStorage.removeItem('reader.model.preferences.v1');
+} catch {}
+const defaultProvider = () => trUI('openai', 'qwen');
+function resetChecks() {
+  status.textContent = '';
+  for (const [id, role] of Object.entries(checks)) {
+    const model = modelFor(values(), role);
+    const usable = role === 'vision' ? supportsImages(model) : !!model;
+    const row = byId('row-' + id);
+    row.querySelector('small').textContent = model || trUI('Not set', '未填写');
+    row.dataset.state = usable ? 'untested' : 'missing';
+    row.querySelector('.probe-state').textContent = usable
+      ? trUI('Untested', '未检测')
+      : role === 'vision'
+        ? trUI('Needs vision', '需视觉模型')
+        : trUI('No model', '未配模型');
+    row.querySelector('button').disabled = !usable;
+  }
+}
+function labelPanel() {
+  const strings = {
+    'provider-label': trUI('1  Choose your provider', '1  选择服务商'),
+    'target-label': trUI('Translate into', '翻译目标语言'),
+    'endpoint-label': trUI('Chat Completions endpoint', '兼容接口地址'),
+    'check-heading': trUI('2  Test features', '2  检测功能'),
+    'check-all': trUI('Test all', '全部检测'),
+    'check-help': trUI(
+      'Each test sends one short example, never your paper. Providers may charge for tests.',
+      '每项发送 1 个自制样例，不使用你的论文。接口可能收费。',
+    ),
+    'test-note': trUI(
+      'A pass applies to the example only. The translation model must return JSON for bilingual view.',
+      '通过仅代表样例符合预期。双语阅读需要翻译模型能按要求返回 JSON。',
+    ),
+    'privacy-title': trUI('What leaves this device?', '哪些内容会发给模型？'),
+    'privacy-text': trUI(
+      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selections and bilingual view may send nearby pages. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
+      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区，双语阅读可能预读邻页。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
+    ),
+    'save-hint': trUI('Key stays in this tab until reload.', '密钥仅在当前页面有效，刷新后重新填写。'),
+    'route-help': localMode
+      ? trUI('Requests use the local app. Use a trusted endpoint.', '通过本机服务转发，仅使用可信接口。')
+      : trUI(
+          'Browser mode needs CORS. Use the local app for private files or personal keys.',
+          '网页版需要接口支持跨域。私密文件或个人密钥建议使用本机版。',
+        ),
+  };
+  for (const [id, text] of Object.entries(strings)) byId(id).textContent = text;
+  byId('secret').placeholder = trUI('Paste your own key', '粘贴自己的密钥');
+  byId('endpoint').placeholder = 'https://api.example.com/v1';
+}
+function renderFields() {
+  const root = byId('model-fields');
+  root.replaceChildren();
+  const heading = make('div', 'setup-row');
+  heading.append(make('b', '', trUI('TopSight picks', '顶见推荐搭配')));
+  const reset = make('button', 'reset-picks', trUI('Reset models', '恢复推荐'));
+  reset.id = 'reset-picks';
+  reset.type = 'button';
+  reset.onclick = () => applyPreset(provider.value, true);
+  heading.append(reset);
+  root.append(heading);
+  for (const [id, title, help] of roles()) {
+    const label = make('label', 'model-field'),
+      copy = make('span', '');
+    const input = make('input', '');
+    input.id = id;
+    input.type = 'text';
+    input.required = id === 'fast';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder =
+      id === 'fast'
+        ? trUI('Model ID', '模型 ID')
+        : id === 'vision'
+          ? trUI('Empty disables images', '留空禁用图片')
+          : trUI('Same as Quick', '沿用快速模型');
+    copy.append(make('b', '', title), make('small', '', help));
+    label.append(copy, input);
+    root.append(label);
+  }
+  const list = byId('checks');
+  list.replaceChildren();
+  for (const [id, title] of Object.entries(checkLabels())) {
+    const row = make('div', 'probe');
+    row.id = 'row-' + id;
+    const caption = make('div', '');
+    caption.append(make('b', '', title), make('small', ''));
+    const button = make('button', 'probe-button', trUI('Test', '检测'));
+    button.type = 'button';
+    button.id = id === 'quick' ? 'api-test' : 'probe-' + id;
+    button.setAttribute('aria-label', trUI('Test ', '检测') + title);
+    button.onclick = () => testFeatures([id]);
+    row.append(caption, make('span', 'probe-state'), button);
+    list.append(row);
+  }
+}
+function destination() {
+  try {
+    const u = new URL(byId('endpoint').value.trim());
+    dest.textContent = u.origin;
+    if (!['http:', 'https:'].includes(u.protocol)) throw Error();
+  } catch {
+    dest.textContent = trUI('Enter your provider URL', '请填写服务商地址');
+  }
+}
+function applyPreset(id, modelsOnly = false) {
+  const preset = presets()[id];
+  if (!preset) return;
+  if (!modelsOnly) {
+    byId('secret').value = '';
+    byId('endpoint').value = preset.endpoint;
+  }
+  for (const [field] of roles()) byId(field).value = preset[field];
+  provider.value = id;
+  byId('endpoint-wrap').hidden = id !== 'custom';
+  byId('secret-wrap').hidden = id === 'ollama';
+  byId('ollama-command').hidden = id !== 'ollama';
+  byId('reset-picks').hidden = id === 'custom';
+  byId('model-fields').querySelector('b').textContent =
+    id === 'custom' ? trUI('Model IDs', '模型 ID') : trUI('TopSight picks', '顶见推荐搭配');
+  byId('provider-help').textContent = preset.info;
+  const link = byId('key-link');
+  link.hidden = !preset.link;
+  link.textContent = preset.how || '';
+  link.href = preset.link || '#';
+  byId('secret').placeholder =
+    id === 'custom'
+      ? trUI('Optional for a local model', '本机免密模型可留空')
+      : trUI('Paste your own key', '粘贴自己的密钥');
+  destination();
+  resetChecks();
 }
 function openSettings() {
   if (dialog.open) return;
-  let prefs = {};
+  labelPanel();
+  renderFields();
+  const table = presets();
+  provider.replaceChildren();
+  for (const [key, item] of Object.entries(table)) provider.add(new Option(item.label, key));
+  let saved;
   try {
-    prefs = JSON.parse(localStorage.getItem(preferenceKey) || '{}');
+    saved = localStorage.getItem(presetKey);
   } catch {}
-  for (const id of fields) byId(id).value = config?.[id] || prefs?.[id] || '';
-  byId('secret').value = '';
-  byId('secret').placeholder = config?.key
-    ? trUI('Key set. Re-enter it to change settings.', '已配置，修改时请重新输入')
-    : trUI('Optional for a local model without authentication', '本地免密模型可留空');
-  status.textContent = config
-    ? trUI('Active for this tab. Set up again after reloading.', '当前会话已启用，刷新页面后需重新配置。')
-    : '';
-  byId('translation-target').value = window.targetLanguage();
-  dialog.showModal();
-}
-export function apiReady() {
-  if (!config) openSettings();
-  return Boolean(config);
-}
-function routeHelp() {
-  byId('route-help').textContent =
-    (localMode
-      ? trUI('Requests go through the local app. ', '请求经本机服务发送。')
-      : trUI(
-          'This page connects directly to the endpoint. It must allow cross-origin browser requests. ',
-          '网页直接连接所填接口，需要它允许浏览器跨域访问。',
-        )) +
-    trUI(
-      'The key stays in this tab. The browser remembers your endpoint and model IDs. Use a trusted endpoint.',
-      '密钥仅用于当前页面，地址和模型名会保存在浏览器。请只使用可信接口。',
+  const id = config?.provider || (Object.hasOwn(table, saved) ? saved : defaultProvider());
+  applyPreset(id);
+  if (config) {
+    for (const field of fields) byId(field).value = config[field] || '';
+    if (config.key)
+      byId('secret').placeholder = trUI('Re-enter key to save changes', '修改设置需重新输入密钥');
+    destination();
+    resetChecks();
+    status.textContent = trUI(
+      'Active. Closing without saving keeps the current setup.',
+      '已启用。直接关闭会保留原配置。',
     );
+  }
+  target.value = window.targetLanguage();
+  dialog.showModal();
+  dialog.scrollTop = 0;
 }
-routeHelp();
-window.addEventListener('reader-language', () => {
-  routeHelp();
-  if (config) byId('api-open').textContent = trUI('API configured', 'API 已配置');
-});
+function stopTesting() {
+  testing?.abort();
+  testing = null;
+  for (const el of dialog.querySelectorAll('input,select,button:not([data-close])')) el.disabled = false;
+}
 dialog.onclose = () => {
+  stopTesting();
   byId('secret').value = '';
 };
 byId('api-open').onclick = openSettings;
+provider.onchange = () => applyPreset(provider.value);
+byId('settings-form').addEventListener('input', (e) => {
+  if (e.target.id === 'endpoint') {
+    byId('secret').value = '';
+    destination();
+  }
+  if (e.target.id !== 'provider') resetChecks();
+});
 byId('forget').onclick = () => {
   config = null;
   window.chooseTarget('');
-  localStorage.removeItem(preferenceKey);
-  byId('settings-form').reset();
-  byId('secret').placeholder = trUI(
-    'Optional for a local model without authentication',
-    '本地免密模型可留空',
-  );
+  try {
+    localStorage.removeItem(presetKey);
+  } catch {}
+  applyPreset(defaultProvider());
+  target.value = window.targetLanguage();
   byId('api-open').textContent = trUI('API settings', 'API 设置');
   status.textContent = trUI('Settings cleared.', '配置已清除。');
+  window.dispatchEvent(new Event('reader-config'));
 };
 byId('settings-form').onsubmit = (event) => {
   event.preventDefault();
+  if (testing) return;
   try {
     const candidate = readForm();
-    localStorage.setItem(
-      preferenceKey,
-      JSON.stringify(Object.fromEntries(fields.map((id) => [id, candidate[id]]))),
-    );
     config = candidate;
-    const chosen = byId('translation-target').value;
-    if (chosen !== window.targetLanguage()) window.chooseTarget(chosen);
-
+    try {
+      localStorage.setItem(presetKey, provider.value);
+    } catch {}
+    window.chooseTarget(target.value);
     byId('api-open').textContent = trUI('API configured', 'API 已配置');
+    window.dispatchEvent(new Event('reader-config'));
+    byId('secret').value = '';
     dialog.close();
   } catch (e) {
     status.textContent = e.message;
   }
 };
-byId('api-test').onclick = async (event) => {
-  const button = event.currentTarget;
+window.addEventListener('reader-language', () => {
+  if (config) byId('api-open').textContent = trUI('API configured', 'API 已配置');
+});
+export function apiReady(role) {
+  if (!config) {
+    openSettings();
+    return false;
+  }
+  if (role === 'vision' && !supportsImages(config.vision)) {
+    openSettings();
+    status.textContent = visionWarning();
+    byId('vision').focus();
+    return false;
+  }
+  return true;
+}
+async function testFeatures(ids) {
+  if (testing) return;
+  let settings;
   try {
-    const settings = readForm();
-    button.disabled = true;
-    status.textContent = trUI(
-      'Testing the quick model with a short greeting…',
-      '正在测试快速模型，仅发送一条简短问候…',
-    );
-    await complete(trUI('Connection test.', '连接测试。'), trUI('Reply with OK only.', '仅回复 OK。'), {
-      settings,
-    });
-    status.textContent = trUI(
-      'Connected. Save your settings to enable AI.',
-      '连接成功。点击保存设置后启用。',
-    );
+    settings = readForm();
   } catch (e) {
     status.textContent = e.message;
-  } finally {
-    button.disabled = false;
+    byId('secret').focus();
+    return;
   }
-};
+  if (
+    ids.length > 1 &&
+    !confirm(
+      trUI(
+        'Send ' + ids.length + ' synthetic tests to ',
+        '向以下接口发送 ' + ids.length + ' 次自制样例检测，可能收费，是否继续？ ',
+      ) +
+        new URL(settings.url).origin +
+        trUI('? Provider charges may apply.', ''),
+    )
+  )
+    return;
+  const run = (testing = new AbortController());
+  for (const id of ids) {
+    const row = byId('row-' + id);
+    row.dataset.state = 'untested';
+    row.querySelector('.probe-state').textContent = trUI('Untested', '未检测');
+  }
+  const previousDisabled = [...dialog.querySelectorAll('button:disabled')];
+  for (const el of dialog.querySelectorAll('input,select,button:not([data-close])')) el.disabled = true;
+  let passed = 0,
+    ran = 0;
+  try {
+    for (const id of ids) {
+      if (run.signal.aborted) break;
+      const row = byId('row-' + id),
+        badge = row.querySelector('.probe-state');
+      row.dataset.state = 'testing';
+      badge.textContent = trUI('Testing…', '检测中…');
+      status.textContent = checkLabels()[id] + trUI(' · Testing sample…', ' · 正在检测样例…');
+      try {
+        const ok = await runProbe(id, settings, run.signal, target.value, complete, structured);
+        if (testing !== run) return;
+        ran++;
+        if (ok) passed++;
+        row.dataset.state = ok ? 'pass' : 'mismatch';
+        badge.textContent = ok ? trUI('Passed', '通过') : trUI('Check result', '结果不符');
+        status.textContent = ok
+          ? trUI('Connected. Sample passed. Save settings to use it.', '连接成功。样例通过，保存设置后启用。')
+          : trUI(
+              'The reply did not match the example. Check model capabilities.',
+              '收到回复，但与样例不符。请检查模型能力。',
+            );
+      } catch (error) {
+        if (testing !== run) return;
+        ran++;
+        row.dataset.state = 'error';
+        badge.textContent = trUI('Failed', '未通过');
+        status.textContent = error.message;
+        if ([401, 403, 429].includes(error.httpStatus) || error.connectionFailed) break;
+      }
+    }
+    if (ids.length > 1 && ran === ids.length)
+      status.textContent =
+        passed === ran
+          ? trUI(
+              'All ' + ran + ' configured checks passed. Save settings to start.',
+              '已配置的 ' + ran + ' 项全部通过，保存后即可使用。',
+            )
+          : trUI(
+              'Passed ' + passed + ' of ' + ran + '. Test a failed row for details.',
+              '通过 ' + passed + ' / ' + ran + ' 项。单独检测未通过的项目可查看原因。',
+            );
+  } finally {
+    if (testing === run) {
+      stopTesting();
+      for (const el of previousDisabled) el.disabled = true;
+    }
+  }
+}
+byId('check-all').onclick = () =>
+  testFeatures(Object.keys(checks).filter((id) => !byId('row-' + id).querySelector('button').disabled));
 function safeError(status) {
   return (
     {
@@ -184,8 +422,10 @@ export async function complete(task, text, options = {}) {
     openSettings();
     throw Error(trUI('Set up your API first.', '请先配置 API。'));
   }
-  const { url, key, deep, fast, vision } = settings;
-  const model = images.length && vision ? vision : mode === 'deep' && deep ? deep : fast;
+  const { url, key } = settings;
+  const role = images.length ? 'vision' : options.role || mode;
+  const model = modelFor(settings, role);
+  if (role === 'vision' && !supportsImages(model)) throw Error(visionWarning());
   const conversation = [{ role: 'system', content: safety + '\n' + task }];
   for (const turn of previous.slice(-6)) {
     conversation.push(
@@ -250,7 +490,7 @@ export async function complete(task, text, options = {}) {
       headers,
       body: JSON.stringify(localMode ? { url, key, body } : body),
     });
-    if (!res.ok) throw Error(safeError(res.status));
+    if (!res.ok) throw Object.assign(Error(safeError(res.status)), { httpStatus: res.status });
     if (res.headers.get('Content-Type')?.includes('text/event-stream')) {
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = '';
@@ -317,7 +557,8 @@ export async function complete(task, text, options = {}) {
       throw Error(
         trUI('Request timed out. Select a smaller area and try again.', '请求超时，请缩小选区再试。'),
       );
-    if (e instanceof TypeError || e instanceof SyntaxError) throw Error(safeError());
+    if (e instanceof TypeError || e instanceof SyntaxError)
+      throw Object.assign(Error(safeError()), { connectionFailed: true });
     throw e;
   } finally {
     clearTimeout(timeout);

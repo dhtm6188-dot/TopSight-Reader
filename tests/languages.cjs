@@ -98,6 +98,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/';
     await p.click('#demo');
     await p.waitForSelector('#sample-follow');
     await p.click('#api-open');
+    await p.selectOption('#provider', 'custom');
     await p.fill('#endpoint', 'https://reader-test.invalid/v1');
     await p.fill('#fast', 'test-model');
     await p.fill('#secret', 'test-session-key');

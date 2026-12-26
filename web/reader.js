@@ -3455,7 +3455,7 @@ function cancelTextDrag(e) {
   clearSelection();
 }
 function setFormulaBoxMode(active, message = true) {
-  if (active && !apiReady()) return;
+  if (active && !apiReady('vision')) return;
   if (active && visualBoxMode) setVisualBoxMode(false, false);
   formulaBoxMode = !!active;
   els.formulaBox.classList.toggle('active', formulaBoxMode);
@@ -3495,6 +3495,7 @@ function setFormulaBoxMode(active, message = true) {
   else if (message) showError(trUI('Equation selection off.', '已退出公式提取。'), 'info');
 }
 function setVisualBoxMode(active, message = true) {
+  if (active && !apiReady('vision')) return;
   if (active && formulaBoxMode) setFormulaBoxMode(false, false);
   visualBoxMode = !!active;
   els.visualBox.classList.toggle('active', visualBoxMode);
@@ -9515,6 +9516,7 @@ async function formulaImageDataUrl(file) {
   }
 }
 async function uploadFormulaImage(file, { pasted = false } = {}) {
+  if (!apiReady('vision')) return;
   if (asking) {
     showError(trUI('Wait for the current task to finish.', '上一项任务仍在处理中，请稍候。'), 'info');
     return;
@@ -10827,7 +10829,7 @@ els.formulaPasteInput?.addEventListener('keydown', (event) => {
   }
 });
 els.formulaUpload.onclick = () => {
-  if (apiReady()) els.formulaUploadFile.click();
+  if (apiReady('vision')) els.formulaUploadFile.click();
 };
 els.formulaUploadFile?.addEventListener('change', chooseUploadedFormulaImage);
 document.addEventListener('paste', pasteFormulaImage);
@@ -14057,7 +14059,7 @@ async function readerAskStream(payload, onEvent, { signal } = {}) {
     return complete(
       translationTask(),
       text || trUI('Translate the selected content in the image.', '翻译图片中所选内容。'),
-      { ...options, images },
+      { ...options, role: 'translation', images },
     );
   }
   const previous = payload.history.filter((t) => t.document_id === docKey && t.owner_id === readerUserId);
@@ -14085,6 +14087,7 @@ async function readerAskStream(payload, onEvent, { signal } = {}) {
 }
 async function readerAskWithRetry(payload, signal) {
   const { answer } = await complete(translationTask(), payload.raw_excerpt || payload.context, {
+    role: 'translation',
     mode: payload.answer_model,
     signal,
   });
@@ -14211,7 +14214,7 @@ async function startGuide() {
         '用中文写论文辅助导读，涵盖研究问题、方法、发现、边界。每节一条证据，page 是实际页码，quote 是该页逐字连续摘录。格式 {"opening":"引言","sections":[{"heading":"标题","body":"分析","page":1,"quote":"原文"}],"closing":"后续问题"}。',
       ),
       JSON.stringify([...texts]),
-      { mode: answerModel },
+      { mode: 'deep' },
     );
     if (seq !== guideSeq || docKey !== key) return;
     if (!Array.isArray(result.sections) || !result.sections.length)
@@ -14275,7 +14278,7 @@ async function flowRequestOnce(flow, payload) {
   const id = crypto.randomUUID(),
     controller = new AbortController();
   flow.requests.set(id, controller);
-  const opts = { mode: answerModel, signal: controller.signal };
+  const opts = { role: 'translation', mode: answerModel, signal: controller.signal };
   const targetPrefix = targetLanguage() === 'zh' ? 'paragraph:' : 'en:paragraph:';
   const lookup = (source) => active?.translations?.[targetPrefix + source];
   function remember(source, value) {
@@ -14506,6 +14509,7 @@ function targetChanged() {
   if (liveTranslateEnabled) setLiveTranslate(false, false);
 }
 window.addEventListener('reader-target', targetChanged);
+window.addEventListener('reader-config', targetChanged);
 window.addEventListener('reader-language', () => {
   if (!targetChoice) targetChanged();
   if ($('welcome')) {

@@ -358,4 +358,258 @@ body.academic-reading .flow-pair-head > .reader-bookmark-mark:hover .reader-book
   }
 }
 
-#edition-help a { color:var(--accent); text-underline-offset:3px; }
+#edition-help a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+/* Single-provider setup and per-task checks. */
+#settings {
+  width: min(935px, 96vw);
+  padding: 0;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+}
+#settings-form > .local-row:first-child {
+  padding: 17px 25px 13px;
+  border-bottom: 1px solid var(--border);
+}
+#settings h2 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.setup-columns {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+}
+.setup-fields,
+.setup-checks {
+  min-width: 0;
+  padding: 20px 25px 10px;
+}
+.setup-checks {
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+#settings .setup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#settings #provider-label,
+#settings h3 {
+  display: block;
+  margin: 0 0 10px;
+  font: 600 16px/1.5 var(--sans);
+  color: var(--text);
+}
+#settings h3 {
+  margin: 0;
+}
+#settings p {
+  margin: 8px 0;
+  line-height: 1.5;
+  text-align: left;
+  font-size: 13px;
+}
+#settings a {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 12px;
+}
+#settings a:hover {
+  text-decoration: underline;
+}
+#settings label {
+  margin: 10px 0;
+}
+#settings #provider,
+#settings #translation-target {
+  height: 37px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 0 10px;
+  font: 500 14px var(--sans);
+  background: var(--card);
+}
+#settings #provider {
+  width: 100%;
+  margin-bottom: 7px;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  color: var(--accent);
+}
+#settings input:not([hidden]) {
+  font-size: 13px;
+  height: 35px;
+  padding: 7px 10px;
+}
+#settings #secret {
+  font-family: var(--sans);
+}
+#settings #destination {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#settings #ollama-command {
+  user-select: all;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--surface);
+}
+#settings .model-field {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+}
+#settings .model-field input {
+  margin: 0;
+  min-width: 0;
+}
+#model-fields > .setup-row {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+  color: var(--accent);
+}
+#settings small {
+  display: block;
+  font: 400 12px/1.45 var(--sans);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#settings b {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#settings .probe {
+  min-height: 51px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+}
+#settings .probe-state {
+  font-size: 12px;
+  color: var(--muted);
+}
+#settings .probe[data-state='pass'] .probe-state {
+  color: #10795c;
+  font-weight: 600;
+}
+[data-theme='dark'] #settings .probe[data-state='pass'] .probe-state {
+  color: #72dfbb;
+}
+#settings .probe:is([data-state='error'], [data-state='mismatch'], [data-state='testing']) .probe-state {
+  color: var(--accent);
+  font-weight: 600;
+}
+#settings .probe-button,
+#settings #check-all,
+#settings .reset-picks {
+  color: var(--accent);
+  font-size: 12px;
+  padding: 5px 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+#settings .reset-picks {
+  border: 0;
+  padding: 4px 0;
+}
+#settings #check-all {
+  font-weight: 600;
+  border-color: var(--accent);
+  background: var(--card);
+}
+#settings button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+#settings #route-help,
+#settings #test-note {
+  font-size: 12px;
+}
+#privacy-info {
+  margin: 10px 0 0;
+}
+#privacy-info summary {
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+#settings #api-status {
+  position: sticky;
+  bottom: 66px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  margin: 0;
+  padding: 8px 24px;
+}
+#settings #api-status:empty {
+  display: none;
+}
+#settings .setup-footer {
+  border-top: 1px solid var(--border);
+  padding: 13px 24px;
+  background: var(--card);
+  position: sticky;
+  bottom: 0;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+#settings #save-hint {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.4;
+}
+#settings .setup-footer button {
+  white-space: nowrap;
+}
+#settings [hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  #settings {
+    width: min(490px, 96vw);
+  }
+  #settings .setup-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-fields,
+  .setup-checks {
+    padding: 15px 17px;
+  }
+  .setup-checks {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  #settings .setup-footer {
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #settings #save-hint {
+    order: -1;
+    width: 100%;
+    text-align: left;
+  }
+  #settings #api-status {
+    bottom: 83px;
+    padding: 7px 14px;
+  }
+  #settings .model-field {
+    grid-template-columns: 0.94fr 1.06fr;
+    gap: 6px;
+  }
+}

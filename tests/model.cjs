@@ -23,7 +23,17 @@ const stub = http.createServer((req, res) => {
     if (payload.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       res.write(
-        'data: ' + JSON.stringify({ choices: [{ delta: { content: '图表显示两组数据。' } }] }) + '\n\n',
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  content: payload.messages[0].content.includes('连接测试') ? 'OK' : '图表显示两组数据。',
+                },
+              },
+            ],
+          }) +
+          '\n\n',
       );
       return res.end('data: [DONE]\n\n');
     }
@@ -49,6 +59,7 @@ const stub = http.createServer((req, res) => {
     await p.waitForSelector('.textLayer span');
     await p.click('#api-open');
     await shot('config');
+    await p.selectOption('#provider', 'custom');
     await p.fill('#endpoint', 'http://127.0.0.1:' + stub.address().port + '/v1');
     await p.fill('#secret', token);
     await p.fill('#fast', 'invalid');

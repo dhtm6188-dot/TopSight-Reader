@@ -45,7 +45,21 @@ On Windows, use `py -3` in place of `python3`. The first command downloads and v
 
 ## Connect your model
 
-Open **API settings**. Enter a Chat Completions compatible endpoint, your key and the exact model ID. Use the base URL ending in `/v1` or the full `/chat/completions` URL. A local model on localhost or 127.0.0.1 can run without a key if its server allows it. **Test connection** sends a short greeting to the quick model. Select **Save settings** to enable it.
+1. Open **API settings** and choose a provider. The endpoint and four model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
+2. Paste your own key, then select **Translate into**. Ollama on your computer can run without a key. For English papers, choose Simplified Chinese if you want a Chinese translation.
+3. Test one feature or confirm **Test all**. Each enabled check sends one synthetic question or image, up to seven requests, which your provider may bill. Tests never use the open paper. **Save settings** enables the configuration. Reading, local notes and LaTeX export need no model.
+
+### TopSight picks
+
+These public presets are starting points for your own account. Access depends on your provider and region. A passing check verifies one example only. Review mathematical notation against the original.
+
+| Provider | Quick chat and translation | In-depth chat and guide | Equations, charts, scanned pages |
+| --- | --- | --- | --- |
+| [Qwen · Beijing](https://help.aliyun.com/zh/model-studio/get-api-key) | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) |
+| [OpenAI](https://platform.openai.com/api-keys) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | gpt-5.4-mini |
+| [Local Ollama](https://docs.ollama.com/api/openai-chat-completions) | qwen3-vl:4b | qwen3-vl:4b | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+
+For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you only have a text model, leave **Vision** empty. Images will stay on the device. **Bilingual** and **Guide** test structured output separately. If only one fails, adjust the corresponding model and retest that row. Use the [regional Qwen endpoint](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) for accounts outside Beijing.
 
 [![English model and translation settings](docs/settings-en.png)](docs/settings-en.png)
 
@@ -56,9 +70,9 @@ Open **API settings**. Enter a Chat Completions compatible endpoint, your key an
 | Live translation or bilingual reading | Selected passages as you highlight them, or batches of text as you read. Bilingual mode may prepare a nearby page. |
 | Reading guide | After confirmation, up to about 30,000 characters sampled from the paper. Check the linked passages before relying on a claim. |
 
-The in-depth model defaults to the quick model. Image tasks use the vision model if provided, otherwise the active model must support images. Provider fees may apply. Choose an endpoint you trust and only send material you have permission to share.
+A blank in-depth or translation field uses the quick model. One setup uses one endpoint. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
 
-The local app forwards model requests through the loopback server. The static edition connects directly from your browser, so the endpoint must allow cross-origin requests. The key is held for the current page session and must be entered again after reloading. The browser stores model names and the endpoint. Keep credentials out of those fields.
+**Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. The key, custom endpoint and edited model IDs are session-only. Switching providers clears the key field. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
 
 ## Protect your library
 
@@ -77,6 +91,7 @@ node tests/languages.cjs
 node tests/reader.cjs
 node tests/reading.cjs
 node tests/model.cjs
+node tests/setup.cjs
 python3 tests/subpath.py
 ```
 
