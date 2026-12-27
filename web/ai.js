@@ -12,6 +12,22 @@ import {
 // Session-only credentials. Neither settings nor authorization headers enter the library.
 export const localMode = location.origin === 'http://127.0.0.1:18746';
 const byId = (id) => document.getElementById(id);
+const terminalKeys = new Set(
+  localMode
+    ? (document.querySelector('meta[name="local-providers"]')?.content || '')
+        .split(',')
+        .filter((k) => ['qwen', 'openai'].includes(k))
+    : [],
+);
+export function isConfigured() {
+  return Boolean(config);
+}
+export function configuredModel(role) {
+  return config ? modelFor(config, role) : '';
+}
+export function modelDestination() {
+  return config ? new URL(config.url).host : '';
+}
 const fields = ['endpoint', 'fast', 'deep', 'translation', 'bilingual', 'formula', 'chart'];
 
 let config = null;
@@ -75,10 +91,12 @@ function readConnection(prefix, choice, selected) {
     );
   const path = url.pathname.replace(/\/+$/, '');
   url.pathname = path.endsWith('/chat/completions') ? path : (path || '/v1') + '/chat/completions';
-  if (!key && !loopback) fail(trUI('Enter a separate key for ', '请填写对应密钥：') + url.origin, 'secret');
+  const localProvider = terminalKeys.has(choice) ? choice : undefined;
+  if (!key && !loopback && !localProvider)
+    fail(trUI('Enter a separate key for ', '请填写对应密钥：') + url.origin, 'secret');
   if (/\s/.test(key)) fail(trUI('Remove spaces from the key.', '密钥中不能包含空白字符。'), 'secret');
   check(JSON.stringify(selected), key);
-  return { provider: choice, key, url: url.href, endpoint };
+  return { provider: choice, key: localProvider ? '' : key, localProvider, url: url.href, endpoint };
 }
 function readForm(requested) {
   const selected = values(),
@@ -117,11 +135,14 @@ function setImageProvider(role, id, endpoint) {
   choice.value = id;
   const preset = presets()[id || provider.value];
   byId(role + '-secret').value = '';
-  byId(role + '-secret-wrap').hidden = !id || id === 'ollama';
+  byId(role + '-secret-wrap').hidden = !id || id === 'ollama' || terminalKeys.has(id);
   const custom = id === 'custom';
   byId(role + '-endpoint-wrap').hidden = !custom;
   byId(role + '-endpoint').value = endpoint || preset.endpoint;
-  byId(role + '-destination').textContent = id && !custom ? preset.endpoint : '';
+  byId(role + '-destination').textContent =
+    id && !custom
+      ? preset.endpoint + (terminalKeys.has(id) ? trUI(' · Terminal key', ' · 使用终端密钥') : '')
+      : '';
   byId(role).value = preset[role];
 }
 function renderImageProviders() {
@@ -210,7 +231,7 @@ function labelPanel() {
     ),
     'target-label': trUI('Translate into', '翻译目标语言'),
     'endpoint-label': trUI('Chat Completions endpoint', '兼容接口地址'),
-    'check-heading': trUI('2  Test features', '2  检测功能'),
+    'check-heading': trUI('2  Test AI features', '2  测试 AI 是否可用'),
     'check-all': trUI('Test all', '全部检测'),
     'check-help': trUI(
       'Each test sends one short example, never your paper. Providers may charge for tests.',
@@ -222,15 +243,17 @@ function labelPanel() {
     ),
     'privacy-title': trUI('What leaves this device?', '哪些内容会发给模型？'),
     'privacy-text': trUI(
-      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selections and bilingual view may send nearby pages. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
-      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区，双语阅读可能预读邻页。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
+      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selections and bilingual reading sends untranslated passages on the current page. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
+      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区，双语阅读发送当前页待译段落。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
     ),
-    'save-hint': trUI('Key stays in this tab until reload.', '密钥仅在当前页面有效，刷新后重新填写。'),
+    'save-hint': terminalKeys.size
+      ? trUI('Clear or stop the app to remove terminal keys.', '清除配置或停止本机服务可移除终端密钥。')
+      : trUI('Key stays in this tab until reload.', '网页密钥刷新后需重填。'),
     'route-help': localMode
       ? trUI('Requests use the local app. Use a trusted endpoint.', '通过本机服务转发，仅使用可信接口。')
       : trUI(
-          'Browser mode needs CORS. Use the local app for private files or personal keys.',
-          '网页版需要接口支持跨域。私密文件或个人密钥建议使用本机版。',
+          'Browser connections require CORS. For terminal entry, run python3 serve.py --ask-key locally.',
+          '网页直连需要支持跨域。本机版可用 python3 serve.py --ask-key 隐藏输入。',
         ),
   };
   for (const [id, text] of Object.entries(strings)) byId(id).textContent = text;
@@ -309,7 +332,24 @@ function applyPreset(id, modelsOnly = false) {
   }
   if (!modelsOnly) byId('routing').open = false;
   byId('endpoint-wrap').hidden = id !== 'custom';
-  byId('secret-wrap').hidden = id === 'ollama';
+  byId('secret-wrap').hidden = id === 'ollama' || terminalKeys.has(id);
+  const help = byId('key-help');
+  help.hidden = id === 'ollama';
+  help.textContent = terminalKeys.has(id)
+    ? trUI(
+        'Key entered in Terminal. Save settings to use it. Clear settings also removes terminal keys.',
+        '密钥已由本机终端保管。保存后即可使用，清除配置会一并移除终端密钥。',
+      )
+    : localMode
+      ? trUI(
+          'For hidden entry outside the browser, restart with python3 serve.py --ask-key.',
+          '不想在网页粘贴密钥？关闭本机服务，用 python3 serve.py --ask-key 启动。',
+        )
+      : trUI(
+          'This page can read pasted keys. Prefer hidden terminal entry in the local app for personal keys.',
+          '粘贴到网页的密钥会进入当前页面。个人密钥建议使用本机版，在终端隐藏输入。',
+        );
+
   byId('ollama-command').hidden = id !== 'ollama';
   byId('reset-picks').hidden = id === 'custom';
   byId('model-fields').querySelector('b').textContent =
@@ -337,7 +377,10 @@ function openSettings() {
   try {
     saved = localStorage.getItem(presetKey);
   } catch {}
-  const id = config?.provider || (Object.hasOwn(table, saved) ? saved : defaultProvider());
+  const id =
+    config?.provider ||
+    (terminalKeys.has(saved) ? saved : [...terminalKeys][0]) ||
+    (Object.hasOwn(table, saved) ? saved : defaultProvider());
   renderImageProviders();
   applyPreset(id);
   if (config) {
@@ -381,12 +424,33 @@ byId('settings-form').addEventListener('input', (e) => {
   for (const role of imageRoles) if (e.target.id === role + '-endpoint') byId(role + '-secret').value = '';
   if (e.target.id !== 'provider') resetChecks();
 });
-byId('forget').onclick = () => {
+byId('forget').onclick = async () => {
   config = null;
+  clearSecrets();
+  if (terminalKeys.size) {
+    try {
+      const r = await fetch('./local/forget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        redirect: 'error',
+        credentials: 'omit',
+      });
+      if (!r.ok) throw Error();
+      terminalKeys.clear();
+    } catch {
+      status.textContent = trUI(
+        'Could not confirm removal. Stop the local app in Terminal.',
+        '未能确认移除，请在终端停止本机服务。',
+      );
+      return;
+    }
+  }
   window.chooseTarget('');
   try {
     localStorage.removeItem(presetKey);
   } catch {}
+  labelPanel();
   applyPreset(defaultProvider());
   target.value = window.targetLanguage();
   byId('api-open').textContent = trUI('API settings', 'API 设置');
@@ -418,6 +482,16 @@ window.addEventListener('reader-language', () => {
 export function apiReady(role) {
   if (!config) {
     openSettings();
+    if (role === 'guide')
+      status.textContent = trUI(
+        'Select an in-depth model, test Reading guide, then save.',
+        '填写深度问答模型，检测「论文导读」后保存。',
+      );
+    if (role === 'bilingual')
+      status.textContent = trUI(
+        'Select a translation language and a bilingual model. The two reading views share one translation.',
+        '选择目标语言，检测「双语对照阅读」后保存。两种视图共用译文。',
+      );
     return false;
   }
   if (imageRoles.includes(role) && !supportsImages(config[role])) {
@@ -548,7 +622,7 @@ export async function complete(task, text, options = {}) {
     throw Error(trUI('Set up your API first.', '请先配置 API。'));
   }
   const role = images.length ? (options.role === 'formula' ? 'formula' : 'chart') : options.role || mode;
-  const { url, key } = connectionFor(settings, role);
+  const { url, key, localProvider } = connectionFor(settings, role);
   const model = modelFor(settings, role);
   if (imageRoles.includes(role) && !supportsImages(model)) throw Error(visionWarning());
   const conversation = [{ role: 'system', content: safety + '\n' + task }];
@@ -616,7 +690,7 @@ export async function complete(task, text, options = {}) {
       referrerPolicy: 'no-referrer',
       signal: controller.signal,
       headers,
-      body: JSON.stringify(localMode ? { url, key, body } : body),
+      body: JSON.stringify(localMode ? { url, key, localProvider, body } : body),
     });
     if (!res.ok) throw Object.assign(Error(safeError(res.status)), { httpStatus: res.status });
     if (res.headers.get('Content-Type')?.includes('text/event-stream')) {

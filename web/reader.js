@@ -1,8 +1,18 @@
-import { apiReady, complete, structured, localMode } from './ai.js';
+import {
+  isConfigured,
+  modelDestination,
+  configuredModel,
+  apiReady,
+  complete,
+  structured,
+  localMode,
+} from './ai.js';
 import * as store from './storage.js';
-import { example } from './example.js';
+import { example, exampleBlocks, exampleGuide } from './example.js';
 import { browserWord } from './word.js';
 const assets = new URL('./vendor/pdfjs-dist/', import.meta.url).href;
+let demoKey = null;
+const useDemo = () => !!docKey && docKey === demoKey && !isConfigured();
 let active = null,
   currentTask = null;
 
@@ -575,7 +585,7 @@ function renderGuide(review) {
   els.guideState.setAttribute('aria-busy', 'false');
   els.guideState.hidden = true;
   els.guideAction.hidden = true;
-  els.guideSaved.hidden = false;
+  els.guideSaved.hidden = Boolean(review.sample);
   els.guideExport.hidden = false;
   clearGuideHighlight();
   const area = els.guideContent;
@@ -596,7 +606,9 @@ function renderGuide(review) {
       '/' +
       Number(review.page_count || 0) +
       trUI('  pages. Follow the links to check the source.', ' 页。重要判断可点页码回原文。') +
-      String(review.quality_note || ''),
+      (review.sample
+        ? trUI(' Prewritten guide · No API call.', ' 预写示例，未调用 API。')
+        : String(review.quality_note || '')),
   );
   add('p', '', review.opening);
   const sources = new Map((review.evidence || []).map((item) => [item.id, item]));
@@ -616,14 +628,7 @@ function renderGuide(review) {
         .map((id) => sources.get(id))
         .find((item) => Number(item?.page) === page);
       if (!source) continue;
-      const button = add(
-        'button',
-        '',
-        isPrimarilyChinese(source.quote)
-          ? trUI('p. ', '原文第 ') + page + trUI('  ↗', ' 页 ↗')
-          : trUI('p. ', '原文第 ') + page + trUI('  · Translate ↗', ' 页 · 看中文 ↗'),
-        refs,
-      );
+      const button = add('button', '', trUI('p. ', '原文第 ') + page + trUI('  ↗', ' 页 ↗'), refs);
       button.type = 'button';
       button.setAttribute('aria-expanded', 'false');
       button.onclick = () => void jumpToGuideEvidence(source, index, block, button);
@@ -878,6 +883,7 @@ async function jumpToGuideEvidence(source, index, block, button) {
   const no = Number(source.page),
     key = docKey;
   if (!pdf || !Number.isInteger(no) || no < 1 || no > pdf.numPages) return;
+  if (bilingualActive) setBilingualMode(false);
   if (guideActiveButton === button) {
     clearGuideHighlight();
     return;
@@ -893,16 +899,8 @@ async function jumpToGuideEvidence(source, index, block, button) {
   quote.className = 'guide-quote';
   label.className = 'guide-quote-label';
   body.className = 'guide-quote-body';
-  label.textContent =
-    trUI('p. ', '第 ') +
-    no +
-    trUI(' · ', ' 页 · ') +
-    (isPrimarilyChinese(source.quote)
-      ? trUI('Original passage', '原文摘录')
-      : trUI('Translated passage', '对应摘录的中文译文'));
-  body.textContent = isPrimarilyChinese(source.quote)
-    ? trUI('Locating passage…', '正在定位原文……')
-    : trUI('Locating and translating passage…', '正在定位并翻译这段原文……');
+  label.textContent = trUI('Original · p. ', '原文 · 第 ') + no + trUI('', ' 页');
+  body.textContent = source.quote;
   quote.append(label, body);
   block.appendChild(quote);
   pageNo = no;
@@ -934,7 +932,13 @@ async function jumpToGuideEvidence(source, index, block, button) {
     els.viewer.closest('.document-side')?.scrollIntoView({ behavior: 'auto', block: 'start' });
   const actions = guideQuoteActions(source, quote, range);
   guideActiveActions = actions;
-  void translateGuideQuote(source, quote, body, range, job, actions);
+  if (!useDemo() && !isPrimarilyChinese(source.quote)) {
+    const translate = action(trUI('Translate passage', '翻译这段'), async () => {
+      if (!apiReady()) return;
+      await translateGuideQuote(source, quote, body, range, job, actions);
+    });
+    quote.append(translate);
+  }
 }
 function returnToGuide() {
   if (!pdf) return;
@@ -10904,11 +10908,44 @@ els.pages.addEventListener('click', (event) => {
     returnToGuide();
   }
 });
+// Keep the recent-files menu inside the visual viewport when the toolbar wraps.
+function positionRecent() {
+  const menu = els.readingHistoryMenu;
+  if (!menu?.classList.contains('show')) return;
+  const anchor = els.readingHistory.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const left = (viewport?.offsetLeft || 0) + 10,
+    top = (viewport?.offsetTop || 0) + 10;
+  const right = left + (viewport?.width || innerWidth) - 20,
+    bottom = top + (viewport?.height || innerHeight) - 20;
+  const w = Math.min(420, right - left);
+  const above = anchor.top - top - 6,
+    below = bottom - anchor.bottom - 6;
+  const flip = below < 170 && above > below;
+  menu.style.width = w + 'px';
+  menu.style.left = Math.max(left, Math.min(anchor.left, right - w)) + 'px';
+  menu.style.maxHeight = Math.min(440, Math.max(54, flip ? above : below)) + 'px';
+  menu.style.top = Math.max(top, flip ? anchor.top - 6 - menu.offsetHeight : anchor.bottom + 6) + 'px';
+}
+const reflowRecent = () => requestAnimationFrame(positionRecent);
+window.addEventListener('resize', reflowRecent);
+window.visualViewport?.addEventListener('resize', reflowRecent);
+window.visualViewport?.addEventListener('scroll', reflowRecent);
+new ResizeObserver(reflowRecent).observe(document.querySelector('.docbar'));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && els.readingHistoryMenu.classList.contains('show')) {
+    els.readingHistoryMenu.classList.remove('show');
+    els.readingHistory.setAttribute('aria-expanded', 'false');
+    els.readingHistory.focus();
+  }
+});
+
 els.readingHistory?.addEventListener('click', (e) => {
   e.stopPropagation();
   const open = !els.readingHistoryMenu.classList.contains('show');
   renderReadingHistory();
   els.readingHistoryMenu.classList.toggle('show', open);
+  if (open) positionRecent();
   els.readingHistory.setAttribute('aria-expanded', String(open));
 });
 function selectionElement(sel = window.getSelection()) {
@@ -11097,7 +11134,7 @@ document.addEventListener('pointerdown', (e) => {
     hidePopover();
   }
   if (!e.target.closest('.reader-account'))
-    if (!e.target.closest('.reader-reading-history-wrap')) {
+    if (!e.target.closest('.reader-reading-history-wrap, #readinghistorymenu')) {
       els.readingHistoryMenu?.classList.remove('show');
       els.readingHistory?.setAttribute('aria-expanded', 'false');
     }
@@ -11829,27 +11866,6 @@ function flowDrain(flow) {
       });
   }
 }
-function flowPrefetch(flow, no) {
-  if (!flowAlive(flow) || no !== bilingualPageNo) return;
-  const current = flow.pages.get(no),
-    root = bilingualView.getBoundingClientRect();
-  if (
-    current?.items.some((item) => {
-      const box = item.node.getBoundingClientRect();
-      return (
-        !item.node.hidden &&
-        item.translation &&
-        item.status !== 'ready' &&
-        box.bottom > root.top - 200 &&
-        box.top < root.bottom + 400
-      );
-    })
-  )
-    return;
-  const next = flow.pages.get(no + 1);
-  if (next?.status === 'idle' && next.node.getBoundingClientRect().top < root.bottom + 400)
-    flowQueue(flow, 'p:' + next.no, () => flowLoadPage(flow, next));
-}
 async function flowRequest(flow, payload) {
   if (!flowAlive(flow)) throw new Error(trUI('Bilingual view closed', '已关闭双语'));
   return flowRequestOnce(flow, payload);
@@ -12342,7 +12358,7 @@ function flowPreserveGraphics(value, rows, no, regions) {
 }
 
 function flowShowLayout(flow, page, value) {
-  value = flowPreserveGraphics(value, page.rows, page.no, page.nativeGraphics || []);
+  if (!flow.sample) value = flowPreserveGraphics(value, page.rows, page.no, page.nativeGraphics || []);
   page.layout = value;
   page.status = 'ready';
   page.items = [];
@@ -12436,7 +12452,7 @@ function flowShowLayout(flow, page, value) {
         retry.type = 'button';
         retry.className = 'flow-retry';
         retry.textContent = block.reuse_pending
-          ? trUI('Restore translation', '恢复已有译文')
+          ? trUI('Retry missing translations', '重试缺失译文')
           : trUI('Retry passage', '重试这一段');
         retry.addEventListener('click', () => void flowRetryLayout(flow, page, block, retry));
         article.appendChild(retry);
@@ -12487,10 +12503,11 @@ function flowShowLayout(flow, page, value) {
   academicReader?.renderPage(flow, page);
   for (const item of page.items)
     if (item.translation && item.status !== 'ready') flow.blockObserver.observe(item.node);
-  flowPrefetch(flow, page.no);
 }
 async function flowRetryLayout(flow, page, block, button) {
-  if (!flowAlive(flow) || button.disabled) return;
+  if (!flowAlive(flow) || button.disabled || page.retryInProgress) return;
+  if (!flow.sample && !apiReady('bilingual')) return;
+  page.retryInProgress = true;
   button.disabled = true;
   button.textContent = trUI('Preparing…', '正在准备…');
   try {
@@ -12515,13 +12532,15 @@ async function flowRetryLayout(flow, page, block, button) {
     if (flowAlive(flow)) {
       button.disabled = false;
       button.textContent = block.reuse_pending
-        ? trUI('Restore translation', '恢复已有译文')
+        ? trUI('Retry missing translations', '重试缺失译文')
         : trUI('Retry passage', '重试这一段');
       showError(
         error.message || trUI('No translation yet. Try again later.', '这段暂未生成译文，可稍后重试。'),
         'error',
       );
     }
+  } finally {
+    page.retryInProgress = false;
   }
 }
 async function flowTranslateContents(flow, page) {
@@ -12579,7 +12598,7 @@ async function flowTranslateContents(flow, page) {
   return page.contentsTask;
 }
 async function flowLoadPage(flow, page) {
-  if (!flowAlive(flow) || page.status === 'ready' || page.status === 'working') return;
+  if (!flowAlive(flow) || page.status !== 'idle') return;
   const bounds = page.node.getBoundingClientRect(),
     root = bilingualView.getBoundingClientRect();
   if (
@@ -12609,28 +12628,10 @@ async function flowLoadPage(flow, page) {
       flowShowLayout(flow, page, memory);
       return;
     }
-    const needPrevious = page.no > 1,
-      needNext = page.no < pdf.numPages;
-    await Promise.all([
-      needPrevious ? flowEnsurePage(page.no - 1) : null,
-      needNext ? flowEnsurePage(page.no + 1) : null,
-    ]);
-    const [current, previous, next] = await Promise.all([
-      flowTextRows(page.no, 'r'),
-      needPrevious ? flowTextRows(page.no - 1, 'p', 72, true) : [],
-      needNext ? flowTextRows(page.no + 1, 'n', 72) : [],
-    ]);
-    page.rows = [...previous, ...current, ...next];
-    page.layoutRequest = {
-      action: 'layout',
-      page: page.no,
-      current_rows: current,
-      previous_rows: previous,
-      next_rows: next,
-      image: pageVisualImage(page.no),
-      previous_image: previous.length ? bilingualBoundaryImage(page.no - 1, 'bottom') : '',
-      next_image: next.length ? bilingualBoundaryImage(page.no + 1, 'top') : '',
-    };
+    const current = await flowTextRows(page.no, 'r');
+    if (!flowAlive(flow)) return;
+    page.rows = current;
+    page.layoutRequest = { action: 'layout', page: page.no, current_rows: current };
     const value = await flowRequest(flow, page.layoutRequest);
     if (!flowAlive(flow)) return;
     value.rows = page.rows;
@@ -12639,15 +12640,14 @@ async function flowLoadPage(flow, page) {
   } catch (error) {
     if (!flowAlive(flow)) return;
     page.status = 'failed';
-    page.message.textContent = trUI(
-      'Original available. Translation pending.',
-      '此页原文仍可阅读，译文暂未生成。',
-    );
+    page.message.textContent =
+      error.message || trUI('Translation failed. Original retained.', '翻译失败，已保留原文。');
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'flow-retry';
     retry.textContent = trUI('Retry page', '重试本页');
     retry.addEventListener('click', () => {
+      if (!flow.sample && !apiReady()) return;
       page.status = 'idle';
       retry.remove();
       flowQueue(flow, 'p:' + page.no, () => flowLoadPage(flow, page));
@@ -12689,7 +12689,6 @@ async function flowTranslate(flow, item) {
       flowRenderTranslation(item.translation, data.zh);
       item.translation.classList.add('ready');
     });
-    flowPrefetch(flow, item.page.no);
   } catch (error) {
     if (!flowAlive(flow)) return;
     item.status = 'failed';
@@ -12826,13 +12825,19 @@ document.addEventListener('selectionchange', () => {
 });
 
 function flowCurrentPage() {
-  if (!bilingualActive || !bilingualFlow || flowRegionPicker) return;
+  if (!flowAlive(bilingualFlow) || flowRegionPicker) return;
   const top = bilingualView.getBoundingClientRect().top + bilingualView.clientHeight * 0.25;
   let current = bilingualPageNo;
   for (const [no, page] of bilingualFlow.pages) {
     if (page.node.getBoundingClientRect().top <= top) current = no;
     else break;
   }
+  // A short final translation may never reach the top quarter of the viewport.
+  if (
+    bilingualView.scrollTop > 1 &&
+    bilingualView.scrollTop + bilingualView.clientHeight >= bilingualView.scrollHeight - 1
+  )
+    current = pdf.numPages;
   if (current !== bilingualPageNo) {
     bilingualPageNo = pageNo = current;
     updatePageLabel();
@@ -12851,7 +12856,6 @@ function flowCurrentPage() {
   const page = bilingualFlow.pages.get(current);
   if (page?.status === 'idle')
     flowQueue(bilingualFlow, 'p:' + current, () => flowLoadPage(bilingualFlow, page));
-  if (page?.status === 'ready') flowPrefetch(bilingualFlow, current);
 }
 bilingualView.addEventListener('scroll', () => {
   els.tools.classList.remove('show');
@@ -12861,7 +12865,7 @@ bilingualView.addEventListener('scroll', () => {
       flowCurrentPage();
     });
 });
-async function startBilingualFlow(no) {
+function startBilingualFlow(no) {
   const flow = {
     owner: readerUserId,
     doc: docKey,
@@ -12872,7 +12876,8 @@ async function startBilingualFlow(no) {
     active: 0,
     requests: new Map(),
     textRows: new Map(),
-    hash: await bilingualDocHash(),
+    sample: useDemo(),
+    approved: false,
   };
   if (!bilingualActive || flow.owner !== readerUserId || flow.doc !== docKey) return;
   bilingualFlow = flow;
@@ -12940,7 +12945,13 @@ async function startBilingualFlow(no) {
   syncFlowBoxMode();
 }
 function setBilingualMode(on) {
-  if (on && !active?.translations && !apiReady()) return;
+  if (on && !useDemo() && !isConfigured()) {
+    const prefix = targetLanguage() === 'zh' ? 'paragraph:' : 'en:paragraph:';
+    if (!Object.keys(active?.translations || {}).some((k) => k.startsWith(prefix))) {
+      apiReady('bilingual');
+      return;
+    }
+  }
   clearSelection();
   flowSelectionDragging = false;
   const was = bilingualActive;
@@ -12971,6 +12982,7 @@ function setBilingualMode(on) {
       }
     }
     document.querySelector('.document-side').classList.remove('bilingual-reading');
+    bilingualFlow = null;
     if (pdf && was) {
       const target = bilingualPageNo,
         key = docKey;
@@ -12986,8 +12998,6 @@ function setBilingualMode(on) {
 }
 bilingualButton.addEventListener('click', () => {
   if (pdf && bilingualAllowed && !bilingualButton.disabled) {
-    if (!bilingualActive) setBilingualMode(true);
-    if (!bilingualActive) return;
     academicReader?.setView('bilingual');
     syncReaderToolbar();
   }
@@ -13167,13 +13177,17 @@ function createAcademicBilingualUI(api) {
   function setView(next) {
     const s = state();
     if (!s.pdf || !s.allowed) return;
+    if (s.active && view === next) return;
     const previous = visibleAnchor();
     view = next;
     if (!s.active) api.setActive(true);
     if (!state().active) return;
     mutate(() => document.body.classList.toggle('academic-translation-only', view === 'translation'));
     syncToolbar();
-    if (previous) requestAnimationFrame(() => void api.locate(previous));
+    if (previous)
+      requestAnimationFrame(() => {
+        if (state().active && state().flow === s.flow) void api.locate(previous);
+      });
   }
   function modeChanged() {
     const s = state();
@@ -13209,11 +13223,20 @@ function createAcademicBilingualUI(api) {
         only.textContent = trUI('Translated', '仅译文');
         only.addEventListener('click', () => setView('translation'));
       }
-      const modes = bar?.querySelector('.rt-mode') || host;
+      let modes = host.querySelector('#reading-modes');
+      if (!modes) {
+        modes = document.createElement('div');
+        modes.id = 'reading-modes';
+        modes.setAttribute('role', 'group');
+        const anchor = $('bilingualtoggle');
+        anchor.before(modes);
+        modes.append(anchor);
+      }
+      modes.setAttribute('aria-label', trUI('Reading view', '阅读方式'));
       const bilingual = document.getElementById('bilingualtoggle');
       if (only.parentElement !== modes) modes.appendChild(only);
       only.hidden = !s.allowed || !s.pdf;
-      only.disabled = !s.pdf;
+      only.disabled = !s.pdf || bilingual.disabled;
       if (!bar && !document.getElementById('academic-original')) {
         const b = document.createElement('button');
         b.id = 'academic-original';
@@ -13221,6 +13244,25 @@ function createAcademicBilingualUI(api) {
         b.textContent = trUI('Original', '原文');
         b.addEventListener('click', original);
         modes.insertBefore(b, bilingual);
+      }
+      const orig = $('academic-original');
+      orig.disabled = !s.pdf;
+      orig.setAttribute('aria-pressed', String(!s.active));
+      orig.title = trUI('Original PDF. No AI request.', '查看原始 PDF，不请求 AI。');
+      bilingual.textContent = trUI('Bilingual', '双语对照');
+      only.textContent = trUI('Translation', '仅译文');
+      bilingual.title = trUI('Read the original followed by its translation.', '每段原文下方显示对应译文。');
+      only.title = trUI(
+        'Hide the original only where a translation is ready.',
+        '只收起已译段落的原文，图表和未译内容保留。',
+      );
+      const hint = document.querySelector('.bilingual-reader-bar strong');
+      if (hint && s.active) {
+        const note =
+          view === 'translation'
+            ? trUI('Translation · Originals remain where untranslated', '仅译文 · 未译内容仍显示原文')
+            : trUI('Bilingual · Translation below each passage', '双语对照 · 每段原文下方显示译文');
+        hint.textContent = (useDemo() ? trUI('Sample · No API needed · ', '免密钥示例 · ') : '') + note;
       }
       only.setAttribute('aria-pressed', String(s.active && view === 'translation'));
       bilingual.setAttribute('aria-pressed', String(s.active && view === 'bilingual'));
@@ -13858,6 +13900,7 @@ async function renderReadingHistory() {
         action(trUI('Manage & back up', '管理与备份'), openLibrary),
       );
       box.append(top);
+      reflowRecent();
     }
     if (!records.length) {
       const empty = document.createElement('p');
@@ -14167,31 +14210,42 @@ async function recognizeFormula({ body, signal }) {
 }
 function refreshGuide() {
   if (active?.guide) renderGuide(active.guide);
+  else if (useDemo()) renderGuide(exampleGuide());
   else if (!guideEnqueuePending)
     guideMessage(
       trUI(
-        'The guide uses excerpts. You can confirm what will be sent before generation.',
-        '导读使用可提取的各页文字，生成前会确认发送范围。',
-      ),
+        'Get the research question, methods, findings and limitations with links to the original. Uses the In-depth model: ',
+        '梳理研究问题、方法、结论与局限，点击出处回到原文。使用深度问答模型：',
+      ) +
+        (configuredModel('deep') ||
+          trUI('set up an API first (e.g. gpt-5.4 or qwen-plus).', '尚未配置，可选 qwen-plus 或 gpt-5.4。')),
       true,
     );
 }
 async function startGuide() {
   if (!pdf || guideEnqueuePending) return;
   switchPanel('guide');
-  if (active.guide) {
-    renderGuide(active.guide);
+  if (active.guide || useDemo()) {
+    renderGuide(active.guide || exampleGuide());
     return;
   }
-  if (!apiReady()) return;
+  if (!apiReady('guide')) return;
   const material = pdf,
     key = docKey,
     seq = ++guideSeq;
   if (
     !confirm(
       trUI(
-        'Send up to 30,000 characters of excerpts from this paper to your model for a guide with page references?',
-        '将向配置的模型发送本篇各页文字摘录（最多约 3 万字），生成带页码的导读。继续吗？',
+        'Send excerpts (up to 30,000 characters) to ' +
+          configuredModel('deep') +
+          ' at ' +
+          modelDestination() +
+          ' for a guide with page references? Charges may apply.',
+        '将向 ' +
+          modelDestination() +
+          ' 的 ' +
+          configuredModel('deep') +
+          ' 发送本文文字摘录（最多约 3 万字），生成带页码的导读，可能产生费用。继续吗？',
       ),
     )
   )
@@ -14227,11 +14281,23 @@ async function startGuide() {
     if (!Array.isArray(result.sections) || !result.sections.length)
       throw Error(trUI('Incomplete guide. Please retry.', '导读格式不完整，请重试。'));
     const evidence = [];
+    if (
+      result.sections.some(
+        (s) =>
+          !s ||
+          typeof s.body !== 'string' ||
+          !s.body.trim() ||
+          typeof s.heading !== 'string' ||
+          !s.heading.trim(),
+      )
+    )
+      throw Error(trUI('Guide incomplete. Please retry.', '导读内容不完整，请重试。'));
     const sections = result.sections.slice(0, 20).map((item, i) => {
       const page = Number(item.page),
         quote = String(item.quote || '').trim(),
         id = 'e' + i;
-      const valid = quote && texts.has(page) && guideKey(texts.get(page)).includes(guideKey(quote));
+      const valid =
+        guideKey(quote).length >= 6 && texts.has(page) && guideKey(texts.get(page)).includes(guideKey(quote));
       if (valid) evidence.push({ id, page, quote });
       return {
         heading: String(item.heading || ''),
@@ -14246,7 +14312,14 @@ async function startGuide() {
       closing: String(result.closing || ''),
       readable_pages: texts.size,
       page_count: pages,
-      quality_note: trUI('Only exact matches have source links.', '仅提供逐字匹配的引文链接。'),
+      quality_note: trUI(
+        ' Matched sources: ' +
+          evidence.length +
+          '/' +
+          sections.length +
+          '. Check all claims against the paper.',
+        ' 已定位出处 ' + evidence.length + '/' + sections.length + ' 节，请核对原文。',
+      ),
     };
     saveReadingRecord();
     renderGuide(active.guide);
@@ -14258,7 +14331,7 @@ async function startGuide() {
 }
 els.guideExport.onclick = (event) => {
   event.preventDefault();
-  const report = active?.guide;
+  const report = active?.guide || (useDemo() ? exampleGuide() : null);
   if (!report) return;
   const blocks = [{ text: report.opening }];
   for (const section of report.sections) {
@@ -14282,6 +14355,7 @@ async function readerOutlineRequest(candidates) {
 async function flowRequestOnce(flow, payload) {
   // Layout and coordinates stay on-device. Translate in page-sized batches.
   if (!flowAlive(flow)) throw Error(trUI('Bilingual view closed', '已关闭双语'));
+  if (flow.sample && payload.action === 'layout') return exampleBlocks(payload.page, payload.current_rows);
   const id = crypto.randomUUID(),
     controller = new AbortController();
   flow.requests.set(id, controller);
@@ -14319,35 +14393,85 @@ async function flowRequestOnce(flow, payload) {
     }
     if (!blocks.length)
       throw Error(trUI('No text on this page. Return to the original.', '本页没有可提取文字，请返回原文。'));
-    const missing = blocks.filter((b) => !lookup(b.source));
-    if (missing.length) {
-      const passages = missing.map((b, i) => ({ id: i + 1, text: b.source }));
-      const result = await structured(
-        translationTask() +
-          trUI(
-            ' Input contains numbered paragraphs. Return {"translations":[{"id":1,"zh":"translation"}]} using the same IDs, one per paragraph.',
-            ' 输入为带编号的段落，逐一返回 {"translations":[{"id":1,"zh":"译文"}]}，编号与段落一一对应。',
-          ),
-        JSON.stringify(passages),
-        opts,
+    const missing = [...new Set(blocks.filter((b) => !lookup(b.source)).map((b) => b.source))];
+    if (missing.length && !isConfigured())
+      throw Error(
+        trUI(
+          'This page needs a bilingual model. Open API settings to continue.',
+          '本页尚无缓存译文，请先配置双语阅读模型。',
+        ),
       );
-      if (!Array.isArray(result.translations))
-        throw Error(trUI('Invalid bilingual response.', '双语结果格式不完整。'));
-      for (const item of result.translations) {
-        if (
-          Number.isInteger(item.id) &&
-          missing[item.id - 1] &&
-          typeof item.zh === 'string' &&
-          item.zh.trim()
-        )
-          remember(missing[item.id - 1].source, item.zh);
+    if (missing.length && !flow.approved) {
+      const dest = modelDestination(),
+        model = configuredModel('bilingual');
+      const message = trUI(
+        'Translate each page as you reach it? Untranslated text goes to ' +
+          model +
+          ' at ' +
+          dest +
+          '. A long page may need several requests. Switching views reuses translations. Charges may apply.',
+        '按阅读进度翻译？未译段落将发送至 ' +
+          dest +
+          ' 的 ' +
+          model +
+          '。长页可能分多次调用并产生费用。对照与仅译文共用结果。',
+      );
+      if (!confirm(message)) {
+        setBilingualMode(false);
+        throw Error('Canceled');
       }
-      if (!flowAlive(flow)) throw Error(trUI('Bilingual view closed', '已关闭双语'));
-      if (missing.some((b) => !lookup(b.source)))
-        throw Error(trUI('Missing translations. Try again.', '页面译文不全，请重试。'));
-      saveReadingRecord();
+      flow.approved = true;
     }
-    return { blocks: blocks.map(({ last, ...b }) => ({ ...b, zh: lookup(b.source) })) };
+    let failure;
+    for (let offset = 0; offset < missing.length; ) {
+      if (!flowAlive(flow)) throw Error(trUI('Bilingual view closed', '已关闭双语'));
+      const passages = [];
+      let size = 0;
+      do {
+        const text = missing[offset++];
+        size += text.length;
+        passages.push({ id: passages.length + 1, text });
+      } while (offset < missing.length && passages.length < 24 && size + missing[offset].length < 4800);
+      try {
+        const result = await structured(
+          translationTask() +
+            trUI(
+              ' Input contains numbered paragraphs. Return {"translations":[{"id":1,"zh":"translation"}]} using the same IDs, one per paragraph.',
+              ' 输入为带编号的段落，逐一返回 {"translations":[{"id":1,"zh":"译文"}]}，编号与段落一一对应。',
+            ),
+          JSON.stringify(passages),
+          opts,
+        );
+        if (!flowAlive(flow)) throw Error(trUI('Bilingual view closed', '已关闭双语'));
+        if (!Array.isArray(result?.translations))
+          throw Error(trUI('Invalid translation format.', '返回的译文格式不完整。'));
+        for (const item of result.translations) {
+          const id = Number(item?.id),
+            text = item?.zh ?? item?.translation;
+          if (Number.isInteger(id) && passages[id - 1] && typeof text === 'string' && text.trim())
+            remember(passages[id - 1].text, text.trim());
+        }
+        saveReadingRecord();
+      } catch (error) {
+        if (!flowAlive(flow)) throw error;
+        failure = error;
+        break;
+      }
+    }
+    if (!blocks.some((b) => lookup(b.source)))
+      throw (
+        failure ||
+        Error(
+          trUI('No usable translation. Check the bilingual model.', '未收到可用译文，请检测双语阅读模型。'),
+        )
+      );
+    return {
+      blocks: blocks.map(({ last, ...b }) => ({
+        ...b,
+        zh: lookup(b.source),
+        reuse_pending: !lookup(b.source),
+      })),
+    };
   } finally {
     flow.requests.delete(id);
   }
@@ -14368,7 +14492,10 @@ async function openDemo() {
   if (asking) return;
   await loadReaderAsset('pdf-export', './vendor/pdf-lib/dist/pdf-lib.min.js', () => !!window.PDFLib);
   const file = await example();
-  if (await openFile(file)) showSample();
+  if (await openFile(file)) {
+    demoKey = docKey;
+    showSample();
+  }
 }
 link('demo', openDemo);
 link('pick-document', () => {
@@ -14516,7 +14643,13 @@ function targetChanged() {
   if (liveTranslateEnabled) setLiveTranslate(false, false);
 }
 window.addEventListener('reader-target', targetChanged);
-window.addEventListener('reader-config', targetChanged);
+window.addEventListener('reader-config', () => {
+  targetChanged();
+  if (pdf) {
+    updateGuideAccess();
+    if (!els.guidePanel.hidden) refreshGuide();
+  }
+});
 window.addEventListener('reader-language', () => {
   if (!targetChoice) targetChanged();
   if ($('welcome')) {
@@ -14549,9 +14682,9 @@ window.addEventListener('reader-language', () => {
   if (els.readingHistoryMenu.classList.contains('show')) renderReadingHistory();
   const only = $('academic-translation-only'),
     original = $('academic-original');
-  if (only) only.textContent = trUI('Translated', '仅译文');
+  if (only) only.textContent = trUI('Translation', '仅译文');
   if (original) original.textContent = trUI('Original', '原文');
-  if (pdf) bilingualButton.textContent = trUI('Bilingual', '双语');
+  if (pdf) bilingualButton.textContent = trUI('Bilingual', '双语对照');
   document.querySelectorAll('.answer-model-badge').forEach((b) => {
     b.textContent = answerModelLabel(b.dataset.model);
   });

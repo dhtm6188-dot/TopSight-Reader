@@ -147,8 +147,8 @@ export function checkLabels() {
     quick: trUI('Quick chat', '快速问答'),
     deep: trUI('In-depth chat', '深度问答'),
     translation: trUI('Live translation', '实时划译'),
-    guide: trUI('Guide · JSON', '导读 · JSON'),
-    bilingual: trUI('Bilingual · JSON', '双语 · JSON'),
+    guide: trUI('Reading guide', '论文导读'),
+    bilingual: trUI('Bilingual reading', '双语对照阅读'),
     formula: trUI('Equation OCR', '公式识别'),
     chart: trUI('Chart reading', '图表读数'),
   };

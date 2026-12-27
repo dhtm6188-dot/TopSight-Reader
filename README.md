@@ -43,10 +43,22 @@ On Windows, use `py -3` in place of `python3`. The first command downloads and v
 - **Bring lecture slides.** The local app converts Word and PowerPoint files to PDF using LibreOffice. Install it separately and put `soffice` on your PATH or set `READER_SOFFICE` to its executable. Open only trusted files. Keep the original slides, since the library stores the converted PDF. On a static site, export slides to PDF first.
 - **Take your work with you.** Export an annotated PDF, or export a guide, translations or equations to Word. **Equations → Paste LaTeX** works locally. Supported equations remain editable in Word. Check complex notation against the original.
 
+### Read in two languages and check a guide
+
+In the [sample](https://dhtm6188-dot.github.io/TopSight-Reader/?lang=en&demo=1), try **Original** for the PDF, **Bilingual** for English with Chinese below each passage, or **Translation** to hide translated source passages. Figures and untranslated passages stay visible. Open **Guide** and click a page reference to check the evidence. With no API configured, these examples are prewritten and free.
+
+For your own PDF, choose the target language and test **Bilingual reading**. After confirmation the reader translates text as you reach each page. Long pages can cost multiple requests. Both views reuse saved translations. Retry missing passages if a response was incomplete. For a guide, test **Reading guide** with your In-depth model, save settings, then open **Guide** and choose **Create guide**. It samples the text layer. Scans need OCR first.
+
+### Keep personal keys outside the page
+
+Stop any running local reader first. In the extracted bundle, double-click **Private Reader.command** on macOS or run `python3 serve.py --ask-key` (`py -3 serve.py --ask-key` on Windows). Pick Qwen Beijing, OpenAI or both, enter a dedicated limited key at the hidden prompt, then save API settings. The local server holds it in memory and only uses it for that provider’s fixed HTTPS endpoint. The page can request work while the server runs. Clear settings or stop the server to remove it. Closing the tab alone leaves the server running.
+
+A key pasted into a browser field is accessible to page scripts. A cloud model still receives the material you send, even with terminal entry. Use a local model for sensitive documents.
+
 ## Connect your model
 
 1. Open **API settings** and choose a provider. The endpoint and six model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
-2. Paste your own key, then select **Translate into**. Ollama on your computer can run without a key. For English papers, choose Simplified Chinese if you want a Chinese translation.
+2. Use the terminal setup above or enter a dedicated key in the form, then select **Translate into**. Ollama on your computer can run without a key. For English papers, choose Simplified Chinese if you want a Chinese translation.
 3. Test one feature or confirm **Test all**. Each enabled check sends one synthetic question or image, up to seven requests, which your provider may bill. Tests never use the open paper. **Save settings** enables the configuration. Reading, local notes and LaTeX export need no model.
 
 ### TopSight picks
@@ -74,12 +86,12 @@ For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you 
 | --- | --- |
 | Chat or a follow-up | The question, relevant excerpts, and up to six recent exchanges from this paper. Questions about another page may use page summaries to locate evidence. |
 | Figure questions or equation recognition | The selected image or an uploaded screenshot. A page image may be used when there is no readable text. |
-| Live translation or bilingual reading | Selected passages as you highlight them, or batches of text as you read. Bilingual mode may prepare a nearby page. |
+| Live translation or bilingual reading | Selected passages as you highlight them, or batches of text as you read. Bilingual reading requests missing passages from the current page. |
 | Reading guide | After confirmation, up to about 30,000 characters sampled from the paper. Check the linked passages before relying on a claim. |
 
 Blank in-depth and live translation fields use the quick model. A blank bilingual field uses the live translation model. Clearing either image model disables that task. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
 
-**Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. The key, custom endpoint and edited model IDs are session-only. Changing the main provider clears all key fields. Image overrides are session-only and require their own keys unless they use a local keyless endpoint. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
+**Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. Keys typed into the page, custom endpoints and edited model IDs reset on reload. Changing the main provider clears all key fields. Image overrides are session-only and require their own keys unless they use a local keyless endpoint. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
 
 ## Protect your library
 

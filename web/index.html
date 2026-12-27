@@ -39,7 +39,7 @@
       <button id="zoomin" class="toolbtn" disabled aria-label="Zoom in">＋</button>
       <button id="fulltextsearch" class="toolbtn" disabled title="Find text in this document" aria-label="Search document">Find</button>
       <button id="export" class="toolbtn exportbtn" disabled title="Export PDF" aria-label="Export PDF">Export PDF</button>
-      <div class="reader-reading-history-wrap docbar-history-wrap"><button id="readinghistory" aria-label="Recent files" class="toolbtn reader-reading-history docbar-reading-history" type="button" aria-expanded="false"><span class="reader-history-label">Recent files</span></button><div id="readinghistorymenu" class="reader-history-menu" role="menu"></div><input id="readinghistoryfile" class="reader-history-file" type="file" accept=".pdf,application/pdf" aria-label="Choose the original PDF again"></div>
+      <div class="reader-reading-history-wrap docbar-history-wrap"><button id="readinghistory" aria-controls="readinghistorymenu" aria-label="Recent files" class="toolbtn reader-reading-history docbar-reading-history" type="button" aria-expanded="false"><span class="reader-history-label">Recent files</span></button><input id="readinghistoryfile" class="reader-history-file" type="file" accept=".pdf,application/pdf" aria-label="Choose the original PDF again"></div>
       <label id="switchdocument" class="toolbtn replace-document" title="Open another file from this device">Open file<input id="filetop" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden></label>
     </div>
     <div id="bilingualloading" class="bilingual-loading" role="status" hidden>Translating this page…</div>
@@ -87,6 +87,7 @@
 <p id="provider-help"></p>
 <code id="ollama-command" hidden>ollama pull qwen3-vl:4b</code>
 <label id="endpoint-wrap"><span id="endpoint-label"></span><input id="endpoint" type="url" placeholder="https://api.example.com/v1" required autocomplete="off"></label>
+<div id="key-warning"><p id="key-help"></p></div>
 <label id="secret-wrap">API Key<input type="password" id="secret" autocomplete="new-password" spellcheck="false"></label>
 <label class="target-label"><span id="target-label"></span><select id="translation-target"><option value="en">English</option><option value="zh">简体中文</option></select></label>
 <div id="model-fields"></div>
@@ -118,4 +119,6 @@
 </dialog>
 
 <dialog id="formulaDeleteDialog" class="formula-delete-dialog" aria-labelledby="formulaDeleteTitle" aria-describedby="formulaDeleteDescription"><h2 id="formulaDeleteTitle">Delete this equation?</h2><time id="formulaDeleteTime"></time><p id="formulaDeleteDescription">This will remove the equation from your local reading history.</p><div class="dialog-actions"><button id="formulaDeleteCancel" type="button" autofocus>Cancel</button><button id="formulaDeleteConfirm" class="primary" type="button">Confirm deletion</button></div></dialog>
-<script src="language.js"></script><script src="controls.js"></script><script type="module" src="reader.js"></script></body></html>
+<div id="readinghistorymenu" class="reader-history-menu" role="menu"></div>
+<script src="language.js"></script><script src="controls.js"></script><script type="module" src="reader.js"></script>
+</body></html>

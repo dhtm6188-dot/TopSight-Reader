@@ -32,14 +32,17 @@ jobs:
           python -m py_compile serve.py build_pages.py tools/assets.py
           python build_pages.py
           python tests/privacy.py
+          python tests/terminal.py
           npm install --no-save --ignore-scripts playwright@1.62.1
       - name: Test both demos, local notes and PDF export
         run: |
-          python -m http.server 8765 --bind 127.0.0.1 --directory site-build &
+          python -c 'import os, http.server as http; os.chdir("site-build"); http.ThreadingHTTPServer.request_queue_size=64; http.ThreadingHTTPServer(("127.0.0.1",8765),http.SimpleHTTPRequestHandler).serve_forever()' &
           pid=$!
           trap 'kill "$pid"' EXIT
           curl -fsS --retry-connrefused --retry 5 -o /dev/null http://127.0.0.1:8765/
           node tests/pages.cjs
+          READER_URL=http://127.0.0.1:8765/ node tests/translation.cjs
+          READER_URL=http://127.0.0.1:8765/ node tests/views.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/setup.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/providers.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
