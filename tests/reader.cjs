@@ -33,10 +33,6 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
         let answer = '样本量很小，只能作描述性比较。';
         if (task.includes('连接测试')) answer = 'OK';
         if (task.includes('学术译者')) answer = '两组学生阅读了同一篇文章。';
-        if (task.includes('编号的段落'))
-          answer = JSON.stringify({
-            translations: JSON.parse(question).map(({ id }) => ({ id, zh: '第 ' + id + ' 段的译文。' })),
-          });
         if (task.includes('辅助导读'))
           answer = JSON.stringify({
             opening: '文献讨论阅读研究。',
@@ -98,7 +94,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     await p.fill('#fast', 'fast');
     await p.fill('#deep', 'deep');
     await p.fill('#translation', 'live-only');
-    await p.fill('#bilingual', 'bilingual-only');
+    assert.equal(await p.locator('#bilingual').count(), 0);
     await p.fill('#formula', 'ocr-only');
     await p.fill('#chart', 'chart-only');
     await click(p, '#api-test');
@@ -173,29 +169,12 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     await click(p, '#guideaction');
     await p.waitForSelector('#guidecontent:has-text("比较两种")');
     await download(p, '#guideexport', 'guide.docx');
-    await click(p, '#bilingualtoggle');
-    await p.waitForSelector('#bilingualview:has-text("段的译文")');
-    await p.waitForTimeout(500);
     await p.locator('.word-download-ready button').click();
     assert(requests.some((r) => r.model === 'live-only' && r.messages[0].content.includes('学术译者')));
-    assert(
-      requests.some((r) => r.model === 'bilingual-only' && r.messages[0].content.includes('编号的段落')),
-    );
     assert(requests.some((r) => r.model === 'deep' && r.messages[0].content.includes('辅助导读')));
-    await shot(p, 'bilingual');
-    const marker = p.locator('.flow-pair-head .reader-bookmark-mark').first();
-    if (await marker.isVisible()) {
-      const label = await marker.boundingBox();
-      const start = await marker.evaluate(
-        (el) => el.closest('.flow-block').querySelector('.bilingual-source').getBoundingClientRect().left,
-      );
-      assert(label.x + label.width <= start + 1);
-    }
-    await p.click('#academic-translation-only');
-    await p.waitForSelector('body.academic-translation-only');
-    await p.click('#academic-original');
-    await p.waitForSelector('#pages');
-    console.log('OK streamed Q&A, live translation, guide, bilingual');
+    assert(await p.isHidden('#bilingualtoggle'));
+    assert(await p.isHidden('#academic-translation-only'));
+    console.log('OK streamed Q&A, selection translation, guide and original PDF');
     await click(p, '#library-open');
     const backup = await download(p, '#backup', 'demo.tsreader');
     assert(!backup.includes(key));

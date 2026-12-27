@@ -36,15 +36,18 @@ const seen = [],
     let value = 'OK';
     if (prompt.includes('arithmetic')) value = '42';
     if (prompt.includes('translation only')) value = 'There are 37 students.';
-    if (prompt.includes('Use page 1.'))
+    if (prompt.includes('supporting excerpt ID'))
       value = JSON.stringify({
-        sections: [{ heading: 'Study', page: 1, quote: 'The sample contains 37 students.' }],
+        sections: [{ heading: 'Study', body: '37 students', source_ids: ['S3'] }],
       });
-    if (prompt.includes('Translate into English'))
-      value = JSON.stringify({ translations: [{ id: 1, zh: 'There are 37 students.' }] });
     if (prompt.includes('Transcribe this equation')) value = 'x^{2}+7=16';
     if (prompt.includes('tallest bar')) value = 'B';
     if (body.model === 'wrong-result') value = 'I cannot see an image.';
+    if (body.model === 'overdue')
+      return route.fulfill({
+        status: 400,
+        json: { error: { code: 'Arrearage', message: 'Private provider diagnostic' } },
+      });
     if (body.model === 'deny')
       return route.fulfill({ status: 401, body: 'Private provider diagnostic ' + key });
     if (body.model === 'echo-test') value = key;
@@ -73,10 +76,10 @@ const seen = [],
     allow = true;
     await p.click('#check-all');
     await p.waitForSelector('#row-chart[data-state=pass]');
-    assert.equal(await p.locator('.probe[data-state=pass]').count(), 7);
+    assert.equal(await p.locator('.probe[data-state=pass]').count(), 6);
     assert.deepEqual(
       seen.map((x) => x.model),
-      ['qwen-flash', 'qwen-plus', 'qwen-plus', 'qwen-plus', 'qwen-plus', 'qwen3-vl-plus', 'qwen3-vl-plus'],
+      ['qwen-flash', 'qwen-plus', 'qwen-plus', 'qwen-plus', 'qwen3-vl-plus', 'qwen3-vl-plus'],
     );
     assert(!JSON.stringify(seen).includes(fromPaper));
     assert(!JSON.stringify(seen).includes('Reading beyond'));
@@ -95,7 +98,11 @@ const seen = [],
     await p.fill('#fast', 'deny');
     await p.click('#check-all');
     await p.waitForSelector('#row-quick[data-state=error]');
-    assert.equal(seen.length, 9);
+    assert.equal(seen.length, 8);
+    assert(!(await p.innerText('body')).includes('Private provider diagnostic'));
+    await p.fill('#fast', 'overdue');
+    await p.click('#check-all');
+    await p.waitForSelector('#api-status:has-text("billing"),#api-status:has-text("欠费")');
     assert(!(await p.innerText('body')).includes('Private provider diagnostic'));
     await p.fill('#fast', 'echo-test');
     await p.click('#api-test');
@@ -144,7 +151,7 @@ const seen = [],
     assert.equal(await p.inputValue('#endpoint'), '');
     assert.deepEqual(issues, []);
     console.log(
-      'PASS preset selection, consent, seven sample checks, wrong answer, rejected key, split response, model routing, no paper or secret persistence',
+      'PASS preset selection, consent, six sample checks, wrong answer, rejected key, split response, model routing, no paper or secret persistence',
     );
   } catch (e) {
     console.log('probe status', await p.locator('#api-status').innerText(), issues);

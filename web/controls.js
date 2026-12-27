@@ -54,3 +54,29 @@ readerLocale.start();
     button.setAttribute('aria-label', full);
   }
 })();
+
+(() => {
+  const trigger = document.getElementById('nav-toggle');
+  const links = document.getElementById('main-links');
+  const close = () => trigger.setAttribute('aria-expanded', 'false');
+  trigger.onclick = () =>
+    trigger.setAttribute('aria-expanded', String(trigger.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('click', (e) => {
+    if (!trigger.contains(e.target)) close();
+  });
+  document.addEventListener('focusin', (e) => {
+    if (!trigger.contains(e.target) && !links.contains(e.target)) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && trigger.getAttribute('aria-expanded') === 'true') {
+      close();
+      trigger.focus();
+    }
+  });
+  function label() {
+    trigger.setAttribute('aria-label', trUI('Main menu', '主菜单'));
+    close();
+  }
+  label();
+  window.addEventListener('reader-language', label);
+})();

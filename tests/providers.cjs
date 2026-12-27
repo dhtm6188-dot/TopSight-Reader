@@ -43,7 +43,7 @@ const secrets = new Map([
     await page.goto(base);
     await page.click('#api-open');
     assert.equal(await page.inputValue('#translation'), 'gpt-5.4-mini');
-    assert.equal(await page.inputValue('#bilingual'), 'gpt-5.4');
+    assert.equal(await page.locator('#bilingual').count(), 0);
     await page.selectOption('#provider', 'qwen');
     await page.fill('#secret', secrets.get(main));
     await page.click('#routing-title');

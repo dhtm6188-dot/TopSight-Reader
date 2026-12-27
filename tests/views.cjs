@@ -30,15 +30,11 @@ const base = process.env.READER_URL || 'http://127.0.0.1:18746/';
       for (const width of [1440, 1280, 1024, 900, 820, 390, 340, 1280]) {
         await p.setViewportSize({ width, height: 856 });
         await p.waitForTimeout(320);
-        const v = await p.evaluate(() =>
-          ['#readinghistorymenu', '#academic-original', '#bilingualtoggle', '#academic-translation-only'].map(
-            (s) => document.querySelector(s).getBoundingClientRect().toJSON(),
-          ),
-        );
-        assert(v[0].left >= 0 && v[0].right <= width && v[0].bottom <= 856);
+        const rect = await p.locator('#readinghistorymenu').boundingBox();
+        assert(rect.x >= 0 && rect.x + rect.width <= width && rect.y + rect.height <= 856);
         await p.locator('#readinghistorymenu .local-item button').first().click({ trial: true });
-        assert.equal(v[1].top, v[2].top);
-        assert.equal(v[2].top, v[3].top);
+        for (const id of ['#academic-original', '#bilingualtoggle', '#academic-translation-only'])
+          assert(await p.isHidden(id));
       }
       await p.keyboard.press('Escape');
       await p.click('#guidetab');
@@ -48,29 +44,15 @@ const base = process.env.READER_URL || 'http://127.0.0.1:18746/';
       await p.waitForFunction(() => document.querySelector('#pageno').innerText.startsWith('2 /'));
       await p.locator('.guide-refs button').first().click();
       await p.waitForFunction(() => document.querySelector('#pageno').innerText.startsWith('1 /'));
-      await p.click('#bilingualtoggle');
-      await p.waitForSelector('.flow-translation.ready');
-      await shot('dual');
-      await p.click('#academic-translation-only');
-      await p.waitForSelector('body.academic-translation-only');
-      await shot('single');
-      console.log(lang, (await p.innerText('#bilingualview')).slice(0, 148));
-      assert(
-        !(await p.locator('.flow-block:has(.flow-translation.ready) .bilingual-source').first().isVisible()),
-      );
-      await p.locator('#bilingualview').evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      await p.waitForSelector('.flow-page.ready[data-page="2"] .flow-translation.ready');
-      await p.waitForFunction(() => document.querySelector('#bilingualpageno').innerText.startsWith('2 /'));
-      await p.click('#academic-original');
       await p.waitForSelector('#pages');
       await p.click('#api-open');
+      assert.equal(await p.locator('.probe').count(), 6);
+      assert.equal(await p.locator('#row-bilingual').count(), 0);
       await shot('key');
       await p.close();
     }
     assert.deepEqual(issues, []);
-    console.log('PASS viewport clamping, grouped controls, bilingual demo, guide links and no model calls');
+    console.log('PASS viewport clamping, original PDF, demo, guide links and no model calls');
   } finally {
     await b.close();
   }

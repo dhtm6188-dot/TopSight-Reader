@@ -47,7 +47,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/';
   };
   try {
     await p.goto(url);
-    await p.waitForSelector('#academic-original');
+    await p.waitForFunction(() => typeof document.querySelector('#api-open').onclick === 'function');
     assert.equal(await lang(), 'en');
     await en();
     for (const [width, left, right] of [
@@ -66,7 +66,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/';
       );
       assert.deepEqual(metrics, [
         [width, 64],
-        [left, 94],
+        [left, width === 390 ? 94 : 64],
         [right, width === 390 ? 378 : 836],
         [right, 106],
       ]);
@@ -89,11 +89,11 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/';
     assert.equal(await p.locator('#formulabox strong').textContent(), '提取公式');
     assert.equal(calls.length, 0);
     await p.reload();
-    await p.waitForSelector('#academic-original');
+    await p.waitForFunction(() => typeof document.querySelector('#api-open').onclick === 'function');
     assert.equal(await lang(), 'zh-CN');
     await toggle();
     await p.reload();
-    await p.waitForSelector('#academic-original');
+    await p.waitForFunction(() => typeof document.querySelector('#api-open').onclick === 'function');
     assert.equal(await lang(), 'en');
     await p.click('#demo');
     await p.waitForSelector('#sample-follow');
@@ -127,7 +127,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/';
     assert.equal(await lang(), 'en');
     assert.deepEqual(errors, []);
     console.log(
-      'PASS English default, viewport sizes, bilingual demo, input preservation, locale persistence, English AI, separate Chinese translation',
+      'PASS English default, viewport sizes, English and Chinese demo, input preservation, locale persistence, English AI, separate Chinese translation',
     );
   } catch (e) {
     console.log(errors, (await p.innerText('body')).slice(-450));

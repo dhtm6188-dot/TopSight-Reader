@@ -17,7 +17,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     });
     await p.addInitScript(() => localStorage.setItem('topsight.reader.language', 'zh'));
     await p.goto(url);
-    await p.waitForSelector('#academic-original');
+    await p.waitForFunction(() => typeof document.querySelector('#api-open').onclick === 'function');
     return p;
   };
   const p = await open();
@@ -38,7 +38,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
       );
       assert.deepEqual(metrics, [
         [width, 64],
-        [left, 94],
+        [left, width === 390 ? 94 : 64],
         [left, width === 390 ? 458 : 836],
         [right, width === 390 ? 378 : 836],
         [right, 106],
@@ -112,7 +112,7 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     await p.waitForSelector('.mark');
     await p.click('#library-open');
     await p.click('#books button:has-text("移除")');
-    await p.waitForSelector('#academic-original');
+    await p.waitForFunction(() => typeof document.querySelector('#api-open').onclick === 'function');
     await p.click('#library-open');
     await p.waitForSelector('#books:has-text("打开文档后")');
     assert.deepEqual(errors, []);

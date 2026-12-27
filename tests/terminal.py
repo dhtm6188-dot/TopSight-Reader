@@ -56,6 +56,13 @@ class TerminalMode(unittest.TestCase):
         self.assertEqual(self.request("/local/chat", self.item, "https://other.invalid")[0], 403)
         tls.assert_not_called()
         reply = tls.return_value.getresponse.return_value
+        reply.status = 400
+        reply.read.return_value = json.dumps(
+            {"error": {"code": "Arrearage", "message": self.secret}}
+        ).encode()
+        self.assertEqual(self.request("/local/chat", self.item)[0], 402)
+        reply.read.return_value = b"{}"
+        self.assertEqual(self.request("/local/chat", self.item)[0], 400)
         reply.status = 200
         reply.getheader.return_value = "application/json"
         reply.read.return_value = json.dumps({"choices": [{"message": {"content": "OK"}}]}).encode()

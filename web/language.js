@@ -51,7 +51,7 @@ const readerLocale = (() => {
     ['Translations', '翻译'],
     ['Equations', '公式'],
     ['Notes', '批注'],
-    ['Ask about', '当前提问对象'],
+
     ['Expand', '展开'],
     ['Clear selection', '取消选区'],
     [

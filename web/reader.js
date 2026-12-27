@@ -1,3 +1,4 @@
+import { samplePages, guideLines, sampleGuide, guideSources, guidePrompt } from './guide.js';
 import {
   isConfigured,
   modelDestination,
@@ -447,7 +448,8 @@ function keySplit(e) {
   clearTimeout(keySplit.t);
   keySplit.t = setTimeout(finishSplitResize, 160);
 }
-const bilingualAllowed = true;
+// Keep automatic page translation paused while the PDF layout and units are unreliable.
+const bilingualAllowed = false;
 function setControls(on) {
   readerNavigation?.sync();
   els.zin.disabled = !on;
@@ -601,11 +603,11 @@ function renderGuide(review) {
   add(
     'p',
     'guide-scope',
-    trUI('Text available on', '依据 PDF 可提取文字：') +
+    trUI('Sampled ', '摘录来自 ') +
       Number(review.readable_pages || 0) +
       '/' +
       Number(review.page_count || 0) +
-      trUI('  pages. Follow the links to check the source.', ' 页。重要判断可点页码回原文。') +
+      trUI(' pages. ', ' 页。') +
       (review.sample
         ? trUI(' Prewritten guide · No API call.', ' 预写示例，未调用 API。')
         : String(review.quality_note || '')),
@@ -617,18 +619,25 @@ function renderGuide(review) {
     block.dataset.guideSection = String(index);
     add('h3', '', section.heading, block);
     add('p', '', section.body, block);
-    const refs = add('div', 'guide-refs', '', block),
-      pages = new Set();
-    for (const id of section.evidence_ids || []) {
-      const source = sources.get(id);
-      if (source) pages.add(Number(source.page));
-    }
-    for (const page of pages) {
-      const source = (section.evidence_ids || [])
-        .map((id) => sources.get(id))
-        .find((item) => Number(item?.page) === page);
-      if (!source) continue;
-      const button = add('button', '', trUI('p. ', '原文第 ') + page + trUI('  ↗', ' 页 ↗'), refs);
+    const refs = add('div', 'guide-refs', '', block);
+    const links = (section.evidence_ids || []).map((id) => sources.get(id)).filter(Boolean);
+    if (!links.length)
+      add(
+        'small',
+        'unlinked-source',
+        trUI('No source linked · Check the PDF', '无可核对出处 · 请查阅原文'),
+        refs,
+      );
+    for (const [n, source] of links.entries()) {
+      const page = Number(source.page);
+      const suffix = links.filter((x) => x.page === page).length > 1 ? ' · ' + (n + 1) : '';
+      const button = add(
+        'button',
+        '',
+        trUI('p. ', '原文第 ') + page + trUI('', ' 页') + suffix + ' ↗',
+        refs,
+      );
+      button.title = source.quote;
       button.type = 'button';
       button.setAttribute('aria-expanded', 'false');
       button.onclick = () => void jumpToGuideEvidence(source, index, block, button);
@@ -637,6 +646,11 @@ function renderGuide(review) {
   const closing = add('section', 'guide-closing', '');
   add('h3', '', trUI('After reading', '读完之后'), closing);
   add('p', '', review.closing, closing);
+  if (!review.sample) {
+    const again = add('button', 'guide-again', trUI('Regenerate guide', '重新生成导读'), closing);
+    again.type = 'button';
+    again.onclick = () => void startGuide(true);
+  }
 }
 function guideKey(value) {
   return Array.from(
@@ -668,7 +682,7 @@ function guideSourceRange(layer, quote) {
     length = 0;
   for (const size of [Math.min(120, target.length), 70, 45]) {
     const part = target.slice(0, size);
-    if (part.length >= 35 && (at = text.indexOf(part)) >= 0) {
+    if (part.length >= 12 && (at = text.indexOf(part)) >= 0) {
       length = part.length;
       break;
     }
@@ -1089,6 +1103,7 @@ function normalizeFormulaRecord(record) {
 let formulaDeletionLoading = false,
   formulaDeletionLoadVersion = 0;
 function updatePageLabel() {
+  els.num.hidden = !pdf;
   els.num.textContent = pdf ? pageNo + ' / ' + pdf.numPages : '— / —';
   syncReaderToolbar();
 }
@@ -12945,6 +12960,7 @@ function startBilingualFlow(no) {
   syncFlowBoxMode();
 }
 function setBilingualMode(on) {
+  if (on && !bilingualAllowed) return;
   if (on && !useDemo() && !isConfigured()) {
     const prefix = targetLanguage() === 'zh' ? 'paragraph:' : 'en:paragraph:';
     if (!Object.keys(active?.translations || {}).some((k) => k.startsWith(prefix))) {
@@ -12967,7 +12983,9 @@ function setBilingualMode(on) {
     setVisualBoxMode(false, false);
     setFormulaBoxMode(false, false);
     document.querySelector('.document-side').classList.add('bilingual-reading');
-    void startBilingualFlow(pageNo);
+    // Measure the final toolbar and reading width before positioning the target page.
+    academicReader?.modeChanged();
+    startBilingualFlow(pageNo);
   } else {
     closeFlowRegionPicker();
     bilingualRun++;
@@ -12994,7 +13012,7 @@ function setBilingualMode(on) {
     }
   }
   renderFormulaList();
-  academicReader?.modeChanged();
+  if (!bilingualActive) academicReader?.modeChanged();
 }
 bilingualButton.addEventListener('click', () => {
   if (pdf && bilingualAllowed && !bilingualButton.disabled) {
@@ -13086,7 +13104,6 @@ readerNavigation = createReaderNavigation({
     return sections;
   },
   resolveOutline: async (material) => {
-    if (!bilingualAllowed) throw new Error(trUI('Outline unavailable', '目录暂未开放'));
     return readerOutlineRequest(await readerOutlineCandidates(material));
   },
 });
@@ -13215,57 +13232,62 @@ function createAcademicBilingualUI(api) {
         fallback = document.querySelector('.docbar'),
         host = bar || fallback;
       if (!host) return;
-      let only = document.getElementById('academic-translation-only');
-      if (!only) {
-        only = document.createElement('button');
-        only.id = 'academic-translation-only';
-        only.type = 'button';
-        only.textContent = trUI('Translated', '仅译文');
-        only.addEventListener('click', () => setView('translation'));
+      if (s.allowed) {
+        let only = document.getElementById('academic-translation-only');
+        if (!only) {
+          only = document.createElement('button');
+          only.id = 'academic-translation-only';
+          only.type = 'button';
+          only.textContent = trUI('Translated', '仅译文');
+          only.addEventListener('click', () => setView('translation'));
+        }
+        let modes = host.querySelector('#reading-modes');
+        if (!modes) {
+          modes = document.createElement('div');
+          modes.id = 'reading-modes';
+          modes.setAttribute('role', 'group');
+          const anchor = $('bilingualtoggle');
+          anchor.before(modes);
+          modes.append(anchor);
+        }
+        modes.setAttribute('aria-label', trUI('Reading view', '阅读方式'));
+        const bilingual = document.getElementById('bilingualtoggle');
+        if (only.parentElement !== modes) modes.appendChild(only);
+        only.hidden = !s.allowed || !s.pdf;
+        only.disabled = !s.pdf || bilingual.disabled;
+        if (!bar && !document.getElementById('academic-original')) {
+          const b = document.createElement('button');
+          b.id = 'academic-original';
+          b.type = 'button';
+          b.textContent = trUI('Original', '原文');
+          b.addEventListener('click', original);
+          modes.insertBefore(b, bilingual);
+        }
+        const orig = $('academic-original');
+        orig.disabled = !s.pdf;
+        orig.setAttribute('aria-pressed', String(!s.active));
+        orig.title = trUI('Original PDF. No AI request.', '查看原始 PDF，不请求 AI。');
+        bilingual.textContent = trUI('Bilingual', '双语对照');
+        only.textContent = trUI('Translation', '仅译文');
+        bilingual.title = trUI(
+          'Read the original followed by its translation.',
+          '每段原文下方显示对应译文。',
+        );
+        only.title = trUI(
+          'Hide the original only where a translation is ready.',
+          '只收起已译段落的原文，图表和未译内容保留。',
+        );
+        const hint = document.querySelector('.bilingual-reader-bar strong');
+        if (hint && s.active) {
+          const note =
+            view === 'translation'
+              ? trUI('Translation · Originals remain where untranslated', '仅译文 · 未译内容仍显示原文')
+              : trUI('Bilingual · Translation below each passage', '双语对照 · 每段原文下方显示译文');
+          hint.textContent = (useDemo() ? trUI('Sample · No API needed · ', '免密钥示例 · ') : '') + note;
+        }
+        only.setAttribute('aria-pressed', String(s.active && view === 'translation'));
+        bilingual.setAttribute('aria-pressed', String(s.active && view === 'bilingual'));
       }
-      let modes = host.querySelector('#reading-modes');
-      if (!modes) {
-        modes = document.createElement('div');
-        modes.id = 'reading-modes';
-        modes.setAttribute('role', 'group');
-        const anchor = $('bilingualtoggle');
-        anchor.before(modes);
-        modes.append(anchor);
-      }
-      modes.setAttribute('aria-label', trUI('Reading view', '阅读方式'));
-      const bilingual = document.getElementById('bilingualtoggle');
-      if (only.parentElement !== modes) modes.appendChild(only);
-      only.hidden = !s.allowed || !s.pdf;
-      only.disabled = !s.pdf || bilingual.disabled;
-      if (!bar && !document.getElementById('academic-original')) {
-        const b = document.createElement('button');
-        b.id = 'academic-original';
-        b.type = 'button';
-        b.textContent = trUI('Original', '原文');
-        b.addEventListener('click', original);
-        modes.insertBefore(b, bilingual);
-      }
-      const orig = $('academic-original');
-      orig.disabled = !s.pdf;
-      orig.setAttribute('aria-pressed', String(!s.active));
-      orig.title = trUI('Original PDF. No AI request.', '查看原始 PDF，不请求 AI。');
-      bilingual.textContent = trUI('Bilingual', '双语对照');
-      only.textContent = trUI('Translation', '仅译文');
-      bilingual.title = trUI('Read the original followed by its translation.', '每段原文下方显示对应译文。');
-      only.title = trUI(
-        'Hide the original only where a translation is ready.',
-        '只收起已译段落的原文，图表和未译内容保留。',
-      );
-      const hint = document.querySelector('.bilingual-reader-bar strong');
-      if (hint && s.active) {
-        const note =
-          view === 'translation'
-            ? trUI('Translation · Originals remain where untranslated', '仅译文 · 未译内容仍显示原文')
-            : trUI('Bilingual · Translation below each passage', '双语对照 · 每段原文下方显示译文');
-        hint.textContent = (useDemo() ? trUI('Sample · No API needed · ', '免密钥示例 · ') : '') + note;
-      }
-      only.setAttribute('aria-pressed', String(s.active && view === 'translation'));
-      bilingual.setAttribute('aria-pressed', String(s.active && view === 'bilingual'));
       const actions = bar?.querySelector('.rt-actions') || host;
       if (!actions.querySelector('.academic-assistant-toggle')) {
         const existing = document.querySelector('.academic-assistant-toggle');
@@ -14209,6 +14231,7 @@ async function recognizeFormula({ body, signal }) {
   });
 }
 function refreshGuide() {
+  if (guideEnqueuePending) return;
   if (active?.guide) renderGuide(active.guide);
   else if (useDemo()) renderGuide(exampleGuide());
   else if (!guideEnqueuePending)
@@ -14222,10 +14245,10 @@ function refreshGuide() {
       true,
     );
 }
-async function startGuide() {
+async function startGuide(regenerate = false) {
   if (!pdf || guideEnqueuePending) return;
   switchPanel('guide');
-  if (active.guide || useDemo()) {
+  if (!regenerate && (active.guide || useDemo())) {
     renderGuide(active.guide || exampleGuide());
     return;
   }
@@ -14235,18 +14258,21 @@ async function startGuide() {
     seq = ++guideSeq;
   if (
     !confirm(
-      trUI(
-        'Send excerpts (up to 30,000 characters) to ' +
-          configuredModel('deep') +
-          ' at ' +
-          modelDestination() +
-          ' for a guide with page references? Charges may apply.',
-        '将向 ' +
-          modelDestination() +
-          ' 的 ' +
-          configuredModel('deep') +
-          ' 发送本文文字摘录（最多约 3 万字），生成带页码的导读，可能产生费用。继续吗？',
-      ),
+      (regenerate
+        ? trUI('Replace the saved guide after successful generation? ', '生成成功后将替换现有导读。')
+        : '') +
+        trUI(
+          'Send excerpts (up to 30,000 characters) to ' +
+            configuredModel('deep') +
+            ' at ' +
+            modelDestination() +
+            ' for a guide with page references? Charges may apply.',
+          '将向 ' +
+            modelDestination() +
+            ' 的 ' +
+            configuredModel('deep') +
+            ' 发送本文文字摘录（最多约 3 万字），生成带页码的导读，可能产生费用。继续吗？',
+        ),
     )
   )
     return;
@@ -14257,26 +14283,23 @@ async function startGuide() {
     'working',
   );
   try {
-    const texts = new Map(),
-      pages = material.numPages;
-    const step = Math.max(1, Math.ceil(pages / 120));
-    for (let no = 1; no <= pages; no += step) {
+    const pages = material.numPages,
+      candidates = [];
+    for (const page of samplePages(pages)) {
       if (seq !== guideSeq || docKey !== key) return;
-      const t = pageTexts[no] || textOf((await (await material.getPage(no)).getTextContent()).items);
-      if (t.trim()) texts.set(no, t.slice(0, Math.floor(30000 / Math.min(120, pages))));
+      const content = await (await material.getPage(page)).getTextContent();
+      candidates.push({ page, lines: guideLines(content.items) });
     }
-    if (!texts.size)
+    if (seq !== guideSeq || docKey !== key) return;
+    const excerpts = sampleGuide(candidates);
+    const sampled = new Set(excerpts.map((x) => x.page)).size;
+    if (!sampled)
       throw Error(
         trUI('No text found. Choose a paper with a text layer.', '未提取到正文，请使用带文字层的论文。'),
       );
-    const result = await structured(
-      trUI(
-        'Write a reading guide in English covering the question, method, findings and limitations. Give one source per section. Use the actual page number for page and a contiguous verbatim excerpt for quote. Format {"opening":"Introduction","sections":[{"heading":"Heading","body":"Analysis","page":1,"quote":"Original text"}],"closing":"Follow-up questions"}.',
-        '用中文写论文辅助导读，涵盖研究问题、方法、发现、边界。每节一条证据，page 是实际页码，quote 是该页逐字连续摘录。格式 {"opening":"引言","sections":[{"heading":"标题","body":"分析","page":1,"quote":"原文"}],"closing":"后续问题"}。',
-      ),
-      JSON.stringify([...texts]),
-      { mode: 'deep' },
-    );
+    const result = await structured(guidePrompt(trUI(false, true)), JSON.stringify(excerpts), {
+      mode: 'deep',
+    });
     if (seq !== guideSeq || docKey !== key) return;
     if (!Array.isArray(result.sections) || !result.sections.length)
       throw Error(trUI('Incomplete guide. Please retry.', '导读格式不完整，请重试。'));
@@ -14292,39 +14315,40 @@ async function startGuide() {
       )
     )
       throw Error(trUI('Guide incomplete. Please retry.', '导读内容不完整，请重试。'));
-    const sections = result.sections.slice(0, 20).map((item, i) => {
-      const page = Number(item.page),
-        quote = String(item.quote || '').trim(),
-        id = 'e' + i;
-      const valid =
-        guideKey(quote).length >= 6 && texts.has(page) && guideKey(texts.get(page)).includes(guideKey(quote));
-      if (valid) evidence.push({ id, page, quote });
-      return {
-        heading: String(item.heading || ''),
-        body: String(item.body || ''),
-        evidence_ids: valid ? [id] : [],
-      };
+    const sections = result.sections.slice(0, 20).map((item) => {
+      const ids = guideSources(item, excerpts).map(({ page, text }) => {
+        const id = crypto.randomUUID();
+        evidence.push({ id, page, quote: text });
+        return id;
+      });
+      return { heading: item.heading, body: item.body, evidence_ids: ids };
     });
+    const linked = sections.filter((x) => x.evidence_ids.length).length;
     active.guide = {
       opening: String(result.opening || ''),
       sections,
       evidence,
       closing: String(result.closing || ''),
-      readable_pages: texts.size,
+      readable_pages: sampled,
       page_count: pages,
       quality_note: trUI(
-        ' Matched sources: ' +
-          evidence.length +
-          '/' +
-          sections.length +
-          '. Check all claims against the paper.',
-        ' 已定位出处 ' + evidence.length + '/' + sections.length + ' 节，请核对原文。',
+        'Linked sections ' + linked + '/' + sections.length + '. Check claims and units against the PDF.',
+        '有出处的章节 ' + linked + '/' + sections.length + '。请核对原文中的结论和单位。',
       ),
     };
     saveReadingRecord();
     renderGuide(active.guide);
   } catch (e) {
-    if (seq === guideSeq) guideMessage(e.message || trUI('Guide incomplete.', '导读未完成。'), true);
+    if (seq === guideSeq) {
+      if (regenerate && active?.guide) {
+        renderGuide(active.guide);
+        const msg = document.createElement('p');
+        msg.className = 'guide-scope';
+        msg.setAttribute('role', 'status');
+        msg.textContent = trUI('Kept the saved guide. ', '已保留原导读。') + (e.message || '');
+        els.guideContent.prepend(msg);
+      } else guideMessage(e.message || trUI('Guide incomplete.', '导读未完成。'), true);
+    }
   } finally {
     if (seq === guideSeq) guideEnqueuePending = false;
   }
@@ -14336,6 +14360,8 @@ els.guideExport.onclick = (event) => {
   const blocks = [{ text: report.opening }];
   for (const section of report.sections) {
     blocks.push({ text: section.heading }, { text: section.body });
+    if (!section.evidence_ids.length)
+      blocks.push({ text: trUI('No source linked · Check the PDF', '无可核对出处 · 请查阅原文') });
     for (const ref of report.evidence.filter((x) => section.evidence_ids.includes(x.id)))
       blocks.push({ text: trUI('p. ', '第 ') + ref.page + trUI(' · ', ' 页 · ') + ref.quote });
   }

@@ -43,11 +43,15 @@ On Windows, use `py -3` in place of `python3`. The first command downloads and v
 - **Bring lecture slides.** The local app converts Word and PowerPoint files to PDF using LibreOffice. Install it separately and put `soffice` on your PATH or set `READER_SOFFICE` to its executable. Open only trusted files. Keep the original slides, since the library stores the converted PDF. On a static site, export slides to PDF first.
 - **Take your work with you.** Export an annotated PDF, or export a guide, translations or equations to Word. **Equations → Paste LaTeX** works locally. Supported equations remain editable in Word. Check complex notation against the original.
 
-### Read in two languages and check a guide
+### Check the reading guide
 
-In the [sample](https://dhtm6188-dot.github.io/TopSight-Reader/?lang=en&demo=1), try **Original** for the PDF, **Bilingual** for English with Chinese below each passage, or **Translation** to hide translated source passages. Figures and untranslated passages stay visible. Open **Guide** and click a page reference to check the evidence. With no API configured, these examples are prewritten and free.
+English is the default on first visit. Choose **中文** to switch languages. The browser remembers your choice. Open the [sample](https://dhtm6188-dot.github.io/TopSight-Reader/?lang=en&demo=1), click **Guide**, then follow a page link. The sample guide works without a key.
 
-For your own PDF, choose the target language and test **Bilingual reading**. After confirmation the reader translates text as you reach each page. Long pages can cost multiple requests. Both views reuse saved translations. Retry missing passages if a response was incomplete. For a guide, test **Reading guide** with your In-depth model, save settings, then open **Guide** and choose **Create guide**. It samples the text layer. Scans need OCR first.
+For your own paper, choose an In-depth model in **API settings**, test **Reading guide**, save, then select **Guide → Create guide**. The reader samples the PDF text layer, filters recurring headers and reference sections, and favors methods, findings and limitations. It asks the model to cite excerpt IDs. A page link opens the original passage. A link does not establish that the claim is true. Check the source, units and scope, especially for tables. Scans need OCR first. Choose **Regenerate guide** at the bottom to update a saved guide. A failed request keeps your previous guide.
+
+**Live translation** translates selected passages. Automatic bilingual and translation-only views are paused because tables, equations and units can lose their meaning. Previously saved translations remain in your local library.
+
+[View a sample guide with page links](docs/guide-en.png)
 
 ### Keep personal keys outside the page
 
@@ -57,9 +61,9 @@ A key pasted into a browser field is accessible to page scripts. A cloud model s
 
 ## Connect your model
 
-1. Open **API settings** and choose a provider. The endpoint and six model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
+1. Open **API settings** and choose a provider. The endpoint and five model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
 2. Use the terminal setup above or enter a dedicated key in the form, then select **Translate into**. Ollama on your computer can run without a key. For English papers, choose Simplified Chinese if you want a Chinese translation.
-3. Test one feature or confirm **Test all**. Each enabled check sends one synthetic question or image, up to seven requests, which your provider may bill. Tests never use the open paper. **Save settings** enables the configuration. Reading, local notes and LaTeX export need no model.
+3. Test one feature or confirm **Test all**. Each enabled check sends one synthetic question or image, up to six requests, which your provider may bill. Tests never use the open paper. **Save settings** enables the configuration. Reading, local notes and LaTeX export need no model.
 
 ### TopSight picks
 
@@ -70,15 +74,14 @@ These public presets are starting points for your own account. Access depends on
 | Quick chat | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
 | In-depth chat and guide | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | qwen3-vl:4b |
 | Live translation | qwen-plus | gpt-5.4-mini | qwen3-vl:4b |
-| Bilingual reading | qwen-plus | gpt-5.4 | qwen3-vl:4b |
 | Equation OCR | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) | gpt-5.4-mini | qwen3-vl:4b |
 | Chart reading and scans | qwen3-vl-plus | gpt-5.4-mini | qwen3-vl:4b |
 
-**One provider** is enough for all six roles. For a mixed setup, choose Qwen for text and equations, expand **Separate providers for equations and charts**, and set **Chart reading** to OpenAI. Enter a separate key for that connection, test the chart row, and save. You can also override Equation OCR independently. Changing a provider resets the affected model and key. Each override sends its image and related material to the selected endpoint without previous chat turns. A failed request does not fall back to a different provider.
+**One provider** is enough for all five roles. For a mixed setup, choose Qwen for text and equations, expand **Separate providers for equations and charts**, and set **Chart reading** to OpenAI. Enter a separate key for that connection, test the chart row, and save. You can also override Equation OCR independently. Changing a provider resets the affected model and key. Each override sends its image and related material to the selected endpoint without previous chat turns. A failed request does not fall back to a different provider.
 
 **Why these picks?** In a small trial with synthetic examples, qwen3-vl-plus preserved four equation structures, while gpt-5.4-mini read three charts correctly. We chose qwen-plus for translation after two econometrics passages highlighted errors with qwen-flash. Check percent versus percentage points, causal claims, series labels and mathematical symbols in your own documents. These examples do not establish an accuracy rate.
 
-For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you only have a text model, leave **Equation OCR** and **Chart reading** empty. Images will stay on the device. **Bilingual** and **Guide** test structured output separately. If only one fails, adjust the corresponding model and retest that row. Use the [regional Qwen endpoint](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) for accounts outside Beijing.
+For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you only have a text model, leave **Equation OCR** and **Chart reading** empty. Images will stay on the device. **Reading guide** checks structured output and excerpt IDs. If it fails, retest with a different In-depth model. Use the [regional Qwen endpoint](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) for accounts outside Beijing.
 
 [![English model and translation settings](docs/settings-en.png)](docs/settings-en.png)
 
@@ -86,10 +89,10 @@ For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you 
 | --- | --- |
 | Chat or a follow-up | The question, relevant excerpts, and up to six recent exchanges from this paper. Questions about another page may use page summaries to locate evidence. |
 | Figure questions or equation recognition | The selected image or an uploaded screenshot. A page image may be used when there is no readable text. |
-| Live translation or bilingual reading | Selected passages as you highlight them, or batches of text as you read. Bilingual reading requests missing passages from the current page. |
-| Reading guide | After confirmation, up to about 30,000 characters sampled from the paper. Check the linked passages before relying on a claim. |
+| Live translation | Selected text when live translation is on. |
+| Reading guide | After confirmation, up to 30,000 characters from at most 120 sampled pages. Check the linked passages before relying on a claim. |
 
-Blank in-depth and live translation fields use the quick model. A blank bilingual field uses the live translation model. Clearing either image model disables that task. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
+Blank in-depth and live translation fields use the quick model. Clearing either image model disables that task. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
 
 **Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. Keys typed into the page, custom endpoints and edited model IDs reset on reload. Changing the main provider clears all key fields. Image overrides are session-only and require their own keys unless they use a local keyless endpoint. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
 

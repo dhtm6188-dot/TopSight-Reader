@@ -220,7 +220,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             conn.request("POST", url.path, payload, headers)
             res = conn.getresponse()
             if res.status != 200:
-                return self.respond(res.status if res.status in (400, 401, 403, 404, 413, 429) else 502)
+                if res.status == 400:
+                    try:
+                        diagnostic = json.loads(res.read(8192))
+                        code = (diagnostic.get("error") or diagnostic).get("code")
+                        if code == "Arrearage":
+                            return self.respond(402)
+                    except (ValueError, AttributeError):
+                        pass
+                return self.respond(res.status if res.status in (400, 401, 402, 403, 404, 413, 429) else 502)
             mime = res.getheader("Content-Type", "").split(";")[0].strip()
             if mime != "text/event-stream":
                 raw = res.read(8 * 1024 * 1024 + 1)

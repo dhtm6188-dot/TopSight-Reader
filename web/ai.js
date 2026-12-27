@@ -28,7 +28,7 @@ export function configuredModel(role) {
 export function modelDestination() {
   return config ? new URL(config.url).host : '';
 }
-const fields = ['endpoint', 'fast', 'deep', 'translation', 'bilingual', 'formula', 'chart'];
+const fields = ['endpoint', 'fast', 'deep', 'translation', 'formula', 'chart'];
 
 let config = null;
 const dialog = byId('settings'),
@@ -101,13 +101,7 @@ function readConnection(prefix, choice, selected) {
 function readForm(requested) {
   const selected = values(),
     routes = {};
-  const ids = requested || [
-    'fast',
-    'deep',
-    'translation',
-    'bilingual',
-    ...imageRoles.filter((r) => selected[r]),
-  ];
+  const ids = requested || ['fast', 'deep', 'translation', ...imageRoles.filter((r) => selected[r])];
   const needed = new Set(ids);
   const options = {};
   for (const role of imageRoles) {
@@ -238,13 +232,13 @@ function labelPanel() {
       '每项发送 1 个自制样例，不使用你的论文。接口可能收费。',
     ),
     'test-note': trUI(
-      'A pass applies to the example only. Guide and bilingual models need structured output. Check units, legends and math against the source.',
-      '通过仅代表样例符合预期。导读和双语模型须支持结构化输出。请核对单位、图例和公式。',
+      'A pass applies to the example only. The guide needs structured output. Check units, legends and math against the source.',
+      '通过仅代表样例符合预期。导读模型须支持结构化输出。请核对单位、图例和公式。',
     ),
     'privacy-title': trUI('What leaves this device?', '哪些内容会发给模型？'),
     'privacy-text': trUI(
-      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selections and bilingual reading sends untranslated passages on the current page. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
-      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区，双语阅读发送当前页待译段落。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
+      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selected passages. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
+      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
     ),
     'save-hint': terminalKeys.size
       ? trUI('Clear or stop the app to remove terminal keys.', '清除配置或停止本机服务可移除终端密钥。')
@@ -285,9 +279,7 @@ function renderFields() {
         ? trUI('Model ID', '模型 ID')
         : imageRoles.includes(id)
           ? trUI('Empty disables images', '留空禁用图片')
-          : id === 'bilingual'
-            ? trUI('Use live translation', '沿用实时划译')
-            : trUI('Same as Quick', '沿用快速模型');
+          : trUI('Same as Quick', '沿用快速模型');
     copy.append(make('b', '', title), make('small', '', help));
     label.append(copy, input);
     root.append(label);
@@ -487,11 +479,6 @@ export function apiReady(role) {
         'Select an in-depth model, test Reading guide, then save.',
         '填写深度问答模型，检测「论文导读」后保存。',
       );
-    if (role === 'bilingual')
-      status.textContent = trUI(
-        'Select a translation language and a bilingual model. The two reading views share one translation.',
-        '选择目标语言，检测「双语对照阅读」后保存。两种视图共用译文。',
-      );
     return false;
   }
   if (imageRoles.includes(role) && !supportsImages(config[role])) {
@@ -565,7 +552,7 @@ async function testFeatures(ids) {
         row.dataset.state = 'error';
         badge.textContent = trUI('Failed', '未通过');
         status.textContent = error.message;
-        if ([401, 403, 429].includes(error.httpStatus) || error.connectionFailed) break;
+        if ([401, 402, 403, 429].includes(error.httpStatus) || error.connectionFailed) break;
       }
     }
     if (ids.length > 1 && ran === ids.length)
@@ -587,13 +574,21 @@ async function testFeatures(ids) {
   }
 }
 byId('check-all').onclick = () =>
-  testFeatures(Object.keys(checks).filter((id) => !byId('row-' + id).querySelector('button').disabled));
+  testFeatures(
+    Object.keys(checks).filter(
+      (id) => !byId('row-' + id).hidden && !byId('row-' + id).querySelector('button').disabled,
+    ),
+  );
 function safeError(status) {
   return (
     {
       400: trUI(
         'Unsupported request. Check the model and its image support.',
         '请求格式不受支持，请检查模型及其读图能力。',
+      ),
+      402: trUI(
+        'Check the billing status of your provider account before retrying.',
+        '模型账户欠费或支付受限，请先核对服务商账单。',
       ),
       401: trUI('Invalid API key. Check your settings.', 'API 密钥无效，请重新配置。'),
       403: trUI('Access denied. Check model permissions.', '接口拒绝访问，请检查模型权限。'),
@@ -623,6 +618,7 @@ export async function complete(task, text, options = {}) {
   }
   const role = images.length ? (options.role === 'formula' ? 'formula' : 'chart') : options.role || mode;
   const { url, key, localProvider } = connectionFor(settings, role);
+  if (role === 'bilingual') throw Error(trUI('Full-page translation is paused.', '整页翻译已暂停。'));
   const model = modelFor(settings, role);
   if (imageRoles.includes(role) && !supportsImages(model)) throw Error(visionWarning());
   const conversation = [{ role: 'system', content: safety + '\n' + task }];
@@ -692,7 +688,17 @@ export async function complete(task, text, options = {}) {
       headers,
       body: JSON.stringify(localMode ? { url, key, localProvider, body } : body),
     });
-    if (!res.ok) throw Object.assign(Error(safeError(res.status)), { httpStatus: res.status });
+    if (!res.ok) {
+      let status = res.status;
+      if (status === 400 && !localMode) {
+        // Only map known error codes. Never display upstream details.
+        try {
+          const data = await res.json();
+          if ((data?.error?.code ?? data?.code) === 'Arrearage') status = 402;
+        } catch {}
+      }
+      throw Object.assign(Error(safeError(status)), { httpStatus: status });
+    }
     if (res.headers.get('Content-Type')?.includes('text/event-stream')) {
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = '';

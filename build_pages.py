@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 SITE = ROOT / "site-build"
 PUBLIC = (
     "index.html", "display.js", "controls.js", "language.js", "reader.js",
-    "reader-navigation.js", "storage.js", "setups.js", "ai.js", "example.js", "word.js",
+    "guide.js", "reader-navigation.js", "storage.js", "setups.js", "ai.js", "example.js", "word.js",
     "ui2.css", "reader.css", "bilingual.css", "local.css",
 )
 PROJECT = "https://github.com/dhtm6188-dot/TopSight-Reader"

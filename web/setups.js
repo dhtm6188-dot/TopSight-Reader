@@ -13,7 +13,6 @@ export function presets() {
       fast: 'qwen-flash',
       deep: 'qwen-plus',
       translation: 'qwen-plus',
-      bilingual: 'qwen-plus',
       formula: 'qwen3-vl-plus',
       chart: 'qwen3-vl-plus',
     },
@@ -29,7 +28,6 @@ export function presets() {
       fast: 'gpt-5.4-mini',
       deep: 'gpt-5.4',
       translation: 'gpt-5.4-mini',
-      bilingual: 'gpt-5.4',
       formula: 'gpt-5.4-mini',
       chart: 'gpt-5.4-mini',
     },
@@ -45,7 +43,6 @@ export function presets() {
       fast: 'qwen3-vl:4b',
       deep: 'qwen3-vl:4b',
       translation: 'qwen3-vl:4b',
-      bilingual: 'qwen3-vl:4b',
       formula: 'qwen3-vl:4b',
       chart: 'qwen3-vl:4b',
     },
@@ -59,7 +56,6 @@ export function presets() {
       fast: '',
       deep: '',
       translation: '',
-      bilingual: '',
       formula: '',
       chart: '',
     },
@@ -75,11 +71,6 @@ export function roles() {
       trUI('Methods, evidence and the reading guide', '研究方法、证据和辅助导读'),
     ],
     ['translation', trUI('Live translation', '实时划译'), trUI('Selected passages', '划选的短段落')],
-    [
-      'bilingual',
-      trUI('Bilingual reading', '双语阅读'),
-      trUI('Full pages and translation only', '整页双语和仅译文'),
-    ],
     ['formula', trUI('Equation OCR', '公式识别'), trUI('Equation images to LaTeX', '公式图片转 LaTeX')],
     ['chart', trUI('Chart reading', '图表解读'), trUI('Visual questions and scans', '图表问答与扫描页')],
   ];
@@ -87,7 +78,6 @@ export function roles() {
 export const imageRoles = ['formula', 'chart'];
 export function modelFor(s, role) {
   if (imageRoles.includes(role)) return s[role];
-  if (role === 'bilingual') return s.bilingual || s.translation || s.fast;
   if (role === 'deep' || role === 'translation') return s[role] || s.fast;
   return s.fast;
 }
@@ -138,7 +128,6 @@ export const checks = {
   deep: 'deep',
   translation: 'translation',
   guide: 'deep',
-  bilingual: 'bilingual',
   formula: 'formula',
   chart: 'chart',
 };
@@ -148,7 +137,6 @@ export function checkLabels() {
     deep: trUI('In-depth chat', '深度问答'),
     translation: trUI('Live translation', '实时划译'),
     guide: trUI('Reading guide', '论文导读'),
-    bilingual: trUI('Bilingual reading', '双语对照阅读'),
     formula: trUI('Equation OCR', '公式识别'),
     chart: trUI('Chart reading', '图表读数'),
   };
@@ -182,34 +170,19 @@ export async function runProbe(id, settings, signal, language, complete, structu
   }
   if (id === 'guide') {
     const result = await structured(
-      'Use page 1. Return {"sections":[{"heading":"Title","page":1,"quote":"exact sentence from page"}]}.',
-      'Page 1: The sample contains 37 students.',
+      'Summarize the number of students and cite the supporting excerpt ID. Return {"sections":[{"heading":"Sample","body":"…","source_ids":["..."]}]}.',
+      JSON.stringify([{ id: 'S3', page: 1, text: 'The sample contains 37 students.' }]),
       opts,
     );
-    const s = result?.sections?.[0];
+    const section = result?.sections?.[0];
     return (
-      s?.page === 1 &&
-      typeof s.heading === 'string' &&
-      !!s.heading.trim() &&
-      typeof s.quote === 'string' &&
-      s.quote.includes('37 students')
-    );
-  }
-  if (id === 'bilingual') {
-    const zh = language === 'zh';
-    const r = await structured(
-      'Translate into ' +
-        (zh ? 'Simplified Chinese' : 'English') +
-        '. Keep digits and ids. Return {"translations":[{"id":1,"zh":"translation"}]}.',
-      JSON.stringify([{ id: 1, text: zh ? 'There are 37 students.' : '有37名学生。' }]),
-      opts,
-    );
-    const entry = r?.translations?.[0];
-    return (
-      entry?.id === 1 &&
-      typeof entry.zh === 'string' &&
-      /37/.test(entry.zh) &&
-      (zh ? /学生|学员/.test(entry.zh) : /students?/i.test(entry.zh))
+      typeof section?.heading === 'string' &&
+      !!section.heading.trim() &&
+      typeof section.body === 'string' &&
+      section.body.includes('37') &&
+      Array.isArray(section.source_ids) &&
+      section.source_ids.length === 1 &&
+      section.source_ids[0] === 'S3'
     );
   }
   const formula = id === 'formula';
