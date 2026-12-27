@@ -6864,14 +6864,18 @@ function createPacedAiStream(node) {
     },
   };
 }
-function addBubble(kind, text, extra) {
-  $('sample-chat')?.remove();
-  const old = $('welcome');
-  if (old) old.remove();
+// Examples use the same layout and text renderer, without entering the user's history.
+function createBubble(kind, text, extra) {
   const d = document.createElement('div');
   d.className = 'bubble ' + kind + (extra ? ' ' + extra : '');
   if (kind === 'ai' && extra !== 'wait') renderAiAnswer(d, text);
   else d.textContent = kind === 'ai' ? cleanAiDisplayText(text) : text;
+  return d;
+}
+function addBubble(kind, text, extra) {
+  $('sample-chat')?.remove();
+  $('welcome')?.remove();
+  const d = createBubble(kind, text, extra);
   els.log.appendChild(d);
   els.log.scrollTop = els.log.scrollHeight;
   return d;
@@ -9061,16 +9065,8 @@ async function exportReaderRecordsWord(recordsInput, exportName = trUI('Reading 
         ),
         'success',
       );
-    showError(
-      trUI('Word file ready.', 'Word 已生成：') +
-        expected.records +
-        trUI(' entries,', ' 张记录，') +
-        expected.prose +
-        trUI('  passages,', ' 段文字，') +
-        expected.formulas +
-        trUI('  equations. Click Download Word if needed.', ' 条公式。若未自动下载，请点击顶部“下载 Word”。'),
-      'success',
-    );
+    // The download bar already confirms success and provides a fallback link.
+    hideStatus();
   } catch (error) {
     const message =
       error.message ||
@@ -14585,46 +14581,48 @@ function showSample() {
 function drawSample(box, step) {
   box.replaceChildren();
   box.dataset.step = String(step);
-  const item = (tag, name, text) => {
-    const n = document.createElement(tag);
-    n.className = name;
-    n.textContent = text;
-    box.append(n);
-    return n;
+  const turn = (question, reference, text) => {
+    const answer = createBubble('ai', text);
+    const badge = document.createElement('div');
+    badge.className = 'answer-model-badge';
+    badge.textContent = reference;
+    answer.prepend(badge);
+    box.append(createBubble('user', question), answer);
+    return answer;
   };
-  const line = item('div', 'sample-heading', trUI('Sample Q&A · No API call', '示例问答 · 未调用 API'));
+  const line = document.createElement('div');
+  line.className = 'sample-heading';
+  line.textContent = trUI('Sample Q&A · No API call', '示例问答 · 未调用 API');
+  box.append(line);
   const close = action(trUI('Close', '关闭'), () => {
     box.remove();
     if (!els.log.childElementCount) clearChat();
   });
   line.append(close);
-  item(
-    'p',
-    'sample-question',
+  const summary = trUI(
+    'The scores are much more spread out in the summary group.',
+    '拿到摘要的那组，分数更分散。',
+  );
+  const explanation = trUI(
+    'The glossary group scored between 5 and 7. The summary group scored between 2 and 10. Both sets of scores add up to 30, so dividing by five gives the same mean.',
+    '词汇表组的分数在 5 到 7 分之间，摘要组在 2 到 10 分之间。两组总分都是 30 分，分别除以 5，平均分就都是 6 分。',
+  );
+  const first = turn(
     trUI(
       'Both groups averaged 6. What does the mean hide?',
       '两组的平均分都是 6 分。只看平均分，会漏掉什么？',
     ),
-  );
-  item('p', 'sample-reference', trUI('Figure 1 · Page 1', '图 1 · 第 1 页'));
-  item(
-    'h3',
-    '',
-    trUI('The scores are much more spread out in the summary group.', '拿到摘要的那组，分数更分散。'),
-  );
-  item(
-    'p',
-    'sample-copy',
-    trUI(
-      'The glossary group scored between 5 and 7. The summary group scored between 2 and 10. Both sets of scores add up to 30, so dividing by five gives the same mean.',
-      '词汇表组的分数在 5 到 7 分之间，摘要组在 2 到 10 分之间。两组总分都是 30 分，分别除以 5，平均分就都是 6 分。',
-    ),
+    trUI('Figure 1 · Page 1', '图 1 · 第 1 页'),
+    '**' + summary + '**\n\n' + explanation,
   );
   for (const [name, lo, hi] of [
     [trUI('Glossary', '词汇表组'), 5, 7],
     [trUI('Summary', '摘要组'), 2, 10],
   ]) {
-    const row = item('div', 'sample-range', name);
+    const row = document.createElement('div');
+    row.className = 'sample-range';
+    row.textContent = name;
+    first.append(row);
     const rail = document.createElement('span'),
       bar = document.createElement('i'),
       numbers = document.createElement('b');
@@ -14635,31 +14633,34 @@ function drawSample(box, step) {
     row.append(rail, numbers);
   }
   const follow = trUI('Did the glossary help students score better?', '能据此判断词汇表提高了成绩吗？');
+  const actions = document.createElement('div');
+  actions.className = 'answer-note-actions';
   if (step) {
-    item('p', 'sample-question', follow);
-    item('p', 'sample-reference', trUI('Study design · Page 2', '研究设计 · 第 2 页'));
-    item(
-      'p',
-      'sample-copy',
+    const second = turn(
+      follow,
+      trUI('Study design · Page 2', '研究设计 · 第 2 页'),
       trUI(
         'We can’t tell. The paper doesn’t say how students were assigned or how well they read before the exercise. A narrower range alone can’t establish a causal effect.',
         '还不能。论文没有交代如何分组，也没有报告学生原来的阅读水平。即使词汇表组的分数更集中，也不能仅凭这一点推断因果。',
       ),
     );
-    const back = item('button', 'sample-link', trUI('Back to Figure 1', '返回图 1'));
-    back.onclick = () => {
-      scrollReaderPage(1);
-      drawSample(box, 0);
-      els.log.scrollTop = 0;
-    };
+    second.append(actions);
+    actions.append(
+      action(trUI('Back to Figure 1', '返回图 1'), () => {
+        scrollReaderPage(1);
+        drawSample(box, 0);
+        els.log.scrollTop = 0;
+      }),
+    );
   } else {
-    const more = item('button', 'sample-link', follow + '  ↗');
-    more.id = 'sample-follow';
-    more.onclick = () => {
+    first.append(actions);
+    const more = action(follow + ' ↗', () => {
       scrollReaderPage(2);
       drawSample(box, 1);
       els.log.scrollTop = els.log.scrollHeight;
-    };
+    });
+    more.id = 'sample-follow';
+    actions.append(more);
   }
 }
 function targetChanged() {

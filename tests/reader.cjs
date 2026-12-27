@@ -80,11 +80,34 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
   async function download(p, selector, name) {
     const [d] = await Promise.all([p.waitForEvent('download'), click(p, selector)]);
     const buffer = fs.readFileSync(await d.path());
+    if (name.endsWith('.docx')) {
+      assert.equal(buffer.slice(0, 2).toString(), 'PK');
+      assert(await p.isVisible('#readerworddownloadready'));
+      assert(await p.isHidden('#errorbar'), 'Word export should leave only the download bar');
+    }
     if (out) fs.writeFileSync(out + '/' + name, buffer);
     return buffer;
   }
   async function shot(p, name) {
     if (out) await p.screenshot({ path: out + '/' + name + '.png' });
+  }
+  async function answerSpacing(p) {
+    return p
+      .locator('#chatlog .bubble.ai .ai-section-body')
+      .last()
+      .evaluate((body) => {
+        const style = getComputedStyle(body);
+        const text = getComputedStyle(body.querySelector('p'));
+        return [
+          style.fontSize,
+          Math.round(parseFloat(style.lineHeight) * 3),
+          style.marginTop,
+          text.textAlign,
+          text.textAlignLast,
+          text.letterSpacing,
+          getComputedStyle(body.closest('.bubble')).padding,
+        ];
+      });
   }
   async function configure(p) {
     await click(p, '#api-open');
@@ -155,10 +178,15 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
       requests.map((r) => r.model),
     );
     assert(requests.some((r) => r.model === 'deep'));
+    const questionSpacing = await answerSpacing(p);
+    assert.deepEqual(questionSpacing, ['16px', 80, '4px', 'justify', 'auto', 'normal', '0px']);
     await shot(p, 'answer');
     await click(p, '#livetranslatetoggle');
     await select(p, 'Two groups');
     await p.waitForSelector('#chatlog:has-text("两组学生")');
+    await p.waitForSelector('#chatlog .live-translation-actions');
+    assert.deepEqual(await answerSpacing(p), questionSpacing);
+    await shot(p, 'translation-answer');
     await p.locator('#chatlog button').filter({ hasText: '保存到翻译' }).last().click();
     await click(p, '#livetranslatetoggle');
     await click(p, '#translationstab');
