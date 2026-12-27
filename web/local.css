@@ -842,3 +842,126 @@ body.academic-reading .flow-retry {
     font-size: 11px !important;
   }
 }
+
+/* Keep assistant paragraphs on the reader's 20 pt baseline. */
+.ai-section-body :is(h3, h4) {
+  font: 650 16px/20pt var(--sans);
+  text-align: left;
+  color: var(--text);
+  margin: 6px 0 3px;
+}
+.ai-section-body :is(h3, h4):first-child {
+  margin-top: 0;
+}
+.ai-section-body :is(li, blockquote) > p:last-child {
+  margin-bottom: 0;
+}
+.ai-section-body :is(li, blockquote) p {
+  margin: 0 0 4px;
+}
+.ai-section-body li::marker {
+  color: var(--muted);
+}
+.ai-section-body blockquote {
+  margin: 4px 0 6px;
+  padding: 0 10px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+.ai-section-body hr {
+  margin: 6px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.ai-section-body :is(pre, code) {
+  font:
+    0.9em/1.45 ui-monospace,
+    monospace;
+  background: var(--card);
+  border-radius: 4px;
+}
+.ai-section-body code {
+  padding: 1px 3px;
+}
+.ai-section-body pre {
+  margin: 4px 0 6px;
+  padding: 6px 9px;
+  overflow: auto;
+  text-align: left;
+}
+.ai-section-body pre code {
+  padding: 0;
+}
+.ai-section-body :is(pre, .reply-table, .math-display) {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ai-section-body .reply-table {
+  overflow-x: auto;
+  margin: 4px 0 6px;
+}
+.ai-section-body table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+  width: 100%;
+}
+.ai-section-body :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+  min-width: 4em;
+  overflow-wrap: normal;
+}
+.ai-section-body th {
+  background: var(--card);
+  font-weight: 600;
+}
+.ai-section-body a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.ai-section-body .math-inline {
+  vertical-align: baseline;
+}
+.ai-section-body .math-inline .katex {
+  font-size: 1.05em;
+  white-space: normal;
+}
+.ai-section-body .math-display {
+  margin: 6px 0;
+  padding: 6px 9px;
+  background: var(--card);
+  font-size: 16px;
+}
+.ai-section-body .math-display .katex-display {
+  padding: 3px 0;
+  min-width: 100%;
+}
+.ai-section-body .math-display .katex {
+  font-size: 1.09em;
+}
+.ai-section-body .math-display .katex-display > .katex:has(.katex-tag) {
+  display: block;
+  min-width: max-content;
+  padding-inline: 2.75em;
+  box-sizing: border-box;
+}
+.ai-section-body .math-display .katex-display .katex-html > .katex-tag {
+  right: -2.5em;
+}
+.ai-section-body .math-display .katex-display .katex-html > .tag {
+  position: static;
+  float: none;
+  margin-left: 1.3em;
+}
+.ai-section-body .math-inline:has(.katex) {
+  max-width: 100%;
+}
+.ai-section-body .math-inline .katex-html {
+  white-space: normal;
+}
+
+.ai-section-body.reply-plain {
+  white-space: pre-wrap;
+}

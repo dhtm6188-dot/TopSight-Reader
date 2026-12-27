@@ -53,6 +53,10 @@ For your own paper, choose an In-depth model in **API settings**, test **Reading
 
 [View a sample guide with page links](docs/guide-en.png)
 
+### Equations in replies
+
+Headings, lists, tables and LaTeX are typeset in the reading pane. If the selection contains damaged math glyphs, an image-capable model can receive a cropped selection **only after confirmation**. When a rate abbreviation matches a nearby definition, the dialog shows the proposed wording before sending it with a translation. Decline to send the selected text alone. Check mathematical notation and units against the source.
+
 ### Keep personal keys outside the page
 
 Stop any running local reader first. In the extracted bundle, double-click **Private Reader.command** on macOS or run `python3 serve.py --ask-key` (`py -3 serve.py --ask-key` on Windows). Pick Qwen Beijing, OpenAI or both, enter a dedicated limited key at the hidden prompt, then save API settings. The local server holds it in memory and only uses it for that provider’s fixed HTTPS endpoint. The page can request work while the server runs. Clear settings or stop the server to remove it. Closing the tab alone leaves the server running.
@@ -89,7 +93,7 @@ For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you 
 | --- | --- |
 | Chat or a follow-up | The question, relevant excerpts, and up to six recent exchanges from this paper. Questions about another page may use page summaries to locate evidence. |
 | Figure questions or equation recognition | The selected image or an uploaded screenshot. A page image may be used when there is no readable text. |
-| Live translation | Selected text when live translation is on. |
+| Live translation | Selected text when live translation is on. A crop or a nearby rate definition requires confirmation. |
 | Reading guide | After confirmation, up to 30,000 characters from at most 120 sampled pages. Check the linked passages before relying on a claim. |
 
 Blank in-depth and live translation fields use the quick model. Clearing either image model disables that task. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.

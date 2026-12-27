@@ -4,6 +4,7 @@ import base64, hashlib, io, tarfile, urllib.request, time
 
 ROOT = Path(__file__).resolve().parents[1] / "web" / "vendor"
 PACKAGES = [
+    ("marked", "18.4.4", "ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA=="),
     ("pdfjs-dist", "6.1.200", "o8MolyzirkkLrcdsae/HEOiIcXWI7DS5zGpvqW8xTC2YUsW30rltFw2bDGvw/fskUdEMrQm2br68jzDS5BH2vw=="),
     ("pdf-lib", "1.17.1", "V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw=="),
     ("katex", "0.19.2", "4r4PIvWU9ocypqm5oshBhZlpaXLcZe0Xij7w8bdryFC0XPpa2iBt6RrojtnrcpeWMQeMKTjscLRzsMnj6LMl3g=="),
@@ -32,7 +33,7 @@ def install(root=ROOT):
                 if not item.isfile() or ".." in Path(rel).parts or Path(rel).is_absolute():
                     continue
                 if not (rel.startswith(("dist/fonts/", "cmaps/", "standard_fonts/", "wasm/", "iccs/", "LICENSE", "NOTICE")) or
-                        rel in {"dist/katex.min.css","dist/katex.min.js","dist/contrib/copy-tex.min.js",
+                        rel in {"lib/marked.esm.js","dist/katex.min.css","dist/katex.min.js","dist/contrib/copy-tex.min.js",
                                 "es5/tex-svg-full.js","dist/pdf-lib.min.js", "build/pdf.min.mjs", "build/pdf.worker.min.mjs"}):
                     continue
                 path = root / name / rel

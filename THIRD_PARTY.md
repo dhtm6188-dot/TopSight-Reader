@@ -8,6 +8,7 @@ The project's AGPL and any separate commercial offer cover only material the lic
 | --- | --- | --- |
 | [PDF.js](https://github.com/mozilla/pdf.js) | 6.1.200 | Apache-2.0. PDF rendering and adapted text-layer styles. See the package LICENSE and the separate files in cmaps, iccs, standard_fonts and wasm. |
 | [pdf-lib](https://github.com/Hopding/pdf-lib) | 1.17.1 | MIT. Sample PDF generation and annotation export. See pdf-lib/LICENSE.md. |
+| [Marked](https://github.com/markedjs/marked) | 18.4.4 | MIT. Tokenizing assistant Markdown. See marked/LICENSE. |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | 0.19.2 | MIT. Preview, MathML and copy support. Includes the distribution fonts and katex/LICENSE. |
 | [MathJax](https://github.com/mathjax/MathJax) | 3.2.2 | Apache-2.0. SVG equation rendering. See mathjax/LICENSE. |
 | [Math2Word](https://github.com/dhtm6188-dot/Math2Word/blob/ee50e97b333425ec10bb79a3475b038390d03438/pages/word.js) | ee50e97 | [AGPL-3.0-only](LICENSE). The browser Word exporter was adapted to an ES module with localized error handling in [web/word.js](web/word.js). Copyright © 2026 Math2Word contributors. |

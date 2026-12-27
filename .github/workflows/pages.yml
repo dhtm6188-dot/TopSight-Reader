@@ -43,6 +43,7 @@ jobs:
           node tests/pages.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/translation.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/views.cjs
+          READER_URL=http://127.0.0.1:8765/ node tests/rich.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/setup.cjs
           READER_URL=http://127.0.0.1:8765/ node tests/providers.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf

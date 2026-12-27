@@ -237,8 +237,8 @@ function labelPanel() {
     ),
     'privacy-title': trUI('What leaves this device?', '哪些内容会发给模型？'),
     'privacy-text': trUI(
-      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selected passages. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
-      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
+      'Questions can include relevant excerpts, images and up to six recent exchanges. Live translation sends selected passages. You can approve a selection crop for unreadable symbols or a matching rate definition. Guides use sampled text after confirmation. The demo, notes, LaTeX preview and exports need no API.',
+      '提问可发送相关段落、图片和最近六轮对话。实时划译发送选区。经确认可附上有缺字的公式选区截图或匹配的指标释义。导读经确认后发送文字摘录。示例、批注、LaTeX 预览与导出无需 API。',
     ),
     'save-hint': terminalKeys.size
       ? trUI('Clear or stop the app to remove terminal keys.', '清除配置或停止本机服务可移除终端密钥。')
@@ -616,11 +616,21 @@ export async function complete(task, text, options = {}) {
     openSettings();
     throw Error(trUI('Set up your API first.', '请先配置 API。'));
   }
-  const role = images.length ? (options.role === 'formula' ? 'formula' : 'chart') : options.role || mode;
+  // A user-approved crop annotates the current request. Never switch its provider or role.
+  const selectionImage =
+    images.length &&
+    options.selectionEvidence === true &&
+    ['translation', 'quick', 'deep'].includes(options.role || mode);
+  const role =
+    images.length && !selectionImage
+      ? options.role === 'formula'
+        ? 'formula'
+        : 'chart'
+      : options.role || mode;
   const { url, key, localProvider } = connectionFor(settings, role);
   if (role === 'bilingual') throw Error(trUI('Full-page translation is paused.', '整页翻译已暂停。'));
   const model = modelFor(settings, role);
-  if (imageRoles.includes(role) && !supportsImages(model)) throw Error(visionWarning());
+  if ((imageRoles.includes(role) || selectionImage) && !supportsImages(model)) throw Error(visionWarning());
   const conversation = [{ role: 'system', content: safety + '\n' + task }];
   for (const turn of settings.routes?.[role] ? [] : previous.slice(-6)) {
     conversation.push(

@@ -1,3 +1,4 @@
+import { renderReply, normalizeReplyMath } from './reply.js';
 import { samplePages, guideLines, sampleGuide, guideSources, guidePrompt } from './guide.js';
 import {
   isConfigured,
@@ -8,6 +9,7 @@ import {
   structured,
   localMode,
 } from './ai.js';
+import { supportsImages } from './setups.js';
 import * as store from './storage.js';
 import { example, exampleBlocks, exampleGuide } from './example.js';
 import { browserWord } from './word.js';
@@ -4707,7 +4709,7 @@ function appendAnswerNoteAction(bubble, target, question, answer) {
     }
     addAnnotation(snapshot, answer, 'commentary', {
       preserveSelection: true,
-      preserveAuthorText: !!target.boxVisual,
+      preserveAuthorText: true,
       origin: 'saved_answer',
       question,
       sourceKey,
@@ -4847,14 +4849,16 @@ function showPopover(a, mark, pin) {
       : trUI('p. ', '第 ') + a.page + trUI('', ' 页')) +
     ' · ' +
     noteKindLabel(a);
-  renderRichText(
-    els.poptext,
-    a.kind === 'translation'
-      ? cleanTranslationDisplayText(a.note)
-      : a.boxVisual
-        ? a.note
-        : cleanAiDisplayText(a.note),
-  );
+  if (a.origin === 'saved_answer') renderAiAnswer(els.poptext, a.note);
+  else
+    renderRichText(
+      els.poptext,
+      a.kind === 'translation'
+        ? cleanTranslationDisplayText(a.note)
+        : a.boxVisual
+          ? a.note
+          : cleanAiDisplayText(a.note),
+    );
   els.popover.classList.add('show');
   const width = Math.min(360, innerWidth - 28),
     left = Math.max(12, Math.min(innerWidth - width - 12, b.right + 10));
@@ -4931,14 +4935,16 @@ function renderNoteList() {
     }
     const body = card.querySelector('.note-card-body'),
       toggle = card.querySelector('.note-toggle');
-    renderRichText(
-      body,
-      a.kind === 'translation'
-        ? cleanTranslationDisplayText(a.note)
-        : a.boxVisual
-          ? a.note
-          : cleanAiDisplayText(a.note),
-    );
+    if (a.origin === 'saved_answer') renderAiAnswer(body, a.note);
+    else
+      renderRichText(
+        body,
+        a.kind === 'translation'
+          ? cleanTranslationDisplayText(a.note)
+          : a.boxVisual
+            ? a.note
+            : cleanAiDisplayText(a.note),
+      );
     card.addEventListener('click', () => goToNote(a));
     toggle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -6081,16 +6087,7 @@ function cleanTranslationDisplayText(value, partial = false) {
       open.lastIndex = end + close.length;
     }
   }
-  // Standalone displayed equations may defer to the source; prose symbols stay intact.
-  text = text.replace(
-    /\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$/g,
-    trUI('\n\n[See equation in paper]\n\n', '\n\n〔公式见原文〕\n\n'),
-  );
-  // Translation shares the existing safe math renderer, without Unicode approximation.
-  return text
-    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
-    .trim();
+  return normalizeReplyMath(legibleText(text)).trim();
 }
 
 function normalizeAiMathDelimiters(value) {
@@ -6391,6 +6388,8 @@ function renderMathNode(tex, display, reference = '') {
       throwOnError: true,
       strict: 'ignore',
       trust: false,
+      maxSize: 30,
+      maxExpand: 1000,
       output: 'htmlAndMathml',
     });
   } catch (_e) {
@@ -6647,80 +6646,17 @@ function translationTextWithSourceParagraphs(source, value, geometry = []) {
   paragraphs.push(sentences.slice(from).join(''));
   return paragraphs.filter(Boolean).join('\n\n');
 }
-function appendReaderEmphasis(node, value, math = false) {
-  const append = (text) => {
-    if (!math) {
-      node.appendChild(document.createTextNode(text));
-      return;
-    }
-    for (const token of mathSegments(text, false)) {
-      if (token.type === 'text') node.appendChild(document.createTextNode(token.value));
-      else if (token.value) node.appendChild(renderMathNode(token.value, token.type === 'display'));
-    }
-  };
-  const text = String(value || ''),
-    pattern = /\*\*([^*\n]+?)\*\*/g;
-  let at = 0,
-    match;
-  while ((match = pattern.exec(text))) {
-    if (match.index > at) append(text.slice(at, match.index));
-    const strong = document.createElement('strong');
-    if (math) appendReaderEmphasis(strong, match[1], true);
-    else strong.textContent = match[1];
-    node.appendChild(strong);
-    at = pattern.lastIndex;
-  }
-  if (at < text.length) append(text.slice(at));
-}
-function renderReaderAnswerBlocks(node, value, math = false) {
-  const blocks = String(value || '')
-    .replace(/\r/g, '')
-    .split(/\n\s*\n+/)
-    .filter((block) => block.trim());
-  for (const block of blocks) {
-    const lines = block.trim().split('\n'),
-      items = lines.map((line) => line.match(/^\s*(?:[-•]\s+|\d+[.)]\s+|\d+、\s*)(.+)$/));
-    if (
-      lines.length > 1 &&
-      items.every(Boolean) &&
-      lines.every((line) => /^\s*\d/.test(line) === /^\s*\d/.test(lines[0]))
-    ) {
-      const ordered = /^\s*\d/.test(lines[0]),
-        list = document.createElement(ordered ? 'ol' : 'ul');
-      for (let index = 0; index < items.length; index++) {
-        const item = items[index],
-          li = document.createElement('li');
-        if (ordered) li.value = Number(lines[index].match(/^\s*(\d+)/)[1]);
-        appendReaderEmphasis(li, item[1], math);
-        list.appendChild(li);
-      }
-      node.appendChild(list);
-    } else {
-      const paragraph = document.createElement('p');
-      appendReaderEmphasis(paragraph, lines.join(' ').trim(), math);
-      node.appendChild(paragraph);
-    }
-  }
+function renderReplyBody(node, text) {
+  const body = document.createElement('div');
+  body.className = 'ai-section-body';
+  renderReply(body, text, renderMathNode);
+  node.replaceChildren(body);
 }
 function renderTranslationAnswer(node, text, partial = false) {
-  const body = document.createElement('div');
-  body.className = 'ai-section-body';
-  const cleaned = cleanTranslationDisplayText(text, partial).replace(
-    /(^|\n)(〔公式见原文〕)(?=\n|$)/g,
-    '\n\n$2\n\n',
-  );
-  renderReaderAnswerBlocks(body, cleaned, true);
-  node.replaceChildren(body);
+  renderReplyBody(node, cleanTranslationDisplayText(text, partial));
 }
 function renderAiAnswer(node, text) {
-  const body = document.createElement('div');
-  body.className = 'ai-section-body';
-  renderReaderAnswerBlocks(
-    body,
-    node.dataset.chartMath === 'true' ? String(text || '') : cleanAiDisplayText(text, true),
-    node.dataset.chartMath === 'true',
-  );
-  node.replaceChildren(body);
+  renderReplyBody(node, normalizeModelMathEscapes(normalizeEscapedMathSpans(legibleText(text))));
 }
 function chatNearBottom() {
   return els.log.scrollHeight - els.log.scrollTop - els.log.clientHeight < 96;
@@ -6730,137 +6666,43 @@ function followPacedAnswer(wasFollowing) {
   const bottom = Math.max(0, els.log.scrollHeight - els.log.clientHeight);
   els.log.scrollTop = Math.min(bottom, els.log.scrollTop + 72);
 }
-function nextPacedAnswerEnd(text, start) {
-  const backlog = text.length - start,
-    step = backlog > 600 ? 4 : backlog > 220 ? 3 : 2,
-    limit = Math.min(text.length, start + step),
-    openers = [
-      ['\\[', '\\]'],
-      ['\\(', '\\)'],
-    ];
-  for (const [open, close] of openers) {
-    const at = text.indexOf(open, start);
-    if (at >= start && at < limit) {
-      if (at > start) return at;
-      const closed = text.indexOf(close, at + 2);
-      return closed < 0 ? start : closed + 2;
-    }
-  }
-  let end = limit;
-  const first = text.charCodeAt(end - 1);
-  if (first >= 0xd800 && first <= 0xdbff && end < text.length) end++;
-  return end;
-}
-function pacedAnswerDelay(part) {
-  if (/\n\s*\n$/.test(part)) return 300;
-  if (/[。！？!?]\s*$/.test(part)) return 125;
-  if (/[，、；：,;:]\s*$/.test(part)) return 72;
-  return 58;
-}
+// Commit at most one rich layout per interval and flush the entire reply on completion.
 function createPacedAiStream(node) {
-  if (node.dataset.chartMath === 'true') {
-    let text = '',
-      stopped = false;
-    const draw = () => {
-      node.classList.remove('wait');
-      renderAiAnswer(node, text);
-    };
-    return {
-      push(value) {
-        if (stopped) return;
-        text += String(value || '');
-        draw();
-      },
-      reset() {
-        text = '';
-        draw();
-      },
-      finish(value) {
-        if (!stopped) {
-          text = String(value || text);
-          draw();
-        }
-        return Promise.resolve(text);
-      },
-      cancel() {
-        stopped = true;
-        node.classList.remove('streaming');
-      },
-    };
-  }
   let received = '',
-    shown = '',
     timer = 0,
-    finished = false,
-    stopped = false,
-    settlers = [];
-  const settle = () => {
-    if (shown.length < received.length || !finished) return;
-    node.classList.remove('streaming');
-    const pending = settlers;
-    settlers = [];
-    pending.forEach((resolve) => resolve(shown));
-  };
-  const schedule = (delay = 0) => {
-    if (stopped || timer) return;
-    timer = setTimeout(tick, delay);
-  };
-  const tick = () => {
+    stopped = false;
+  function paint(final = false) {
+    clearTimeout(timer);
     timer = 0;
     if (stopped) return;
-    if (shown.length >= received.length) {
-      settle();
-      return;
-    }
-    let end = nextPacedAnswerEnd(received, shown.length);
-    if (end === shown.length) {
-      if (finished && node.dataset.chartMath === 'true') end = received.length;
-      else {
-        schedule(45);
-        return;
-      }
-    }
-    const part = received.slice(shown.length, end),
-      follow = chatNearBottom();
-    shown += part;
+    const following = chatNearBottom();
     node.classList.remove('wait');
-    node.classList.add('streaming');
-    renderAiAnswer(node, shown);
-    followPacedAnswer(follow);
-    schedule(pacedAnswerDelay(part));
-  };
+    node.classList.toggle('streaming', !final);
+    renderAiAnswer(node, received);
+    followPacedAnswer(following);
+  }
   return {
-    push(text) {
-      if (stopped || !text) return;
-      received += String(text);
-      schedule();
+    push(value) {
+      if (stopped || !value) return;
+      received += value;
+      if (!timer) timer = setTimeout(() => paint(), 90);
     },
     reset() {
+      received = '';
       clearTimeout(timer);
       timer = 0;
-      received = '';
-      shown = '';
-      finished = false;
       node.classList.remove('streaming');
       renderAiAnswer(node, '');
     },
-    finish(answer) {
-      if (stopped) return Promise.resolve('');
-      received = String(answer || received);
-      finished = true;
-      schedule();
-      return new Promise((resolve) => {
-        settlers.push(resolve);
-        settle();
-      });
+    finish(value) {
+      received = String(value ?? received);
+      paint(true);
+      return Promise.resolve(received);
     },
     cancel() {
       stopped = true;
       clearTimeout(timer);
-      timer = 0;
       node.classList.remove('streaming');
-      settlers.forEach((resolve) => resolve(shown));
-      settlers = [];
     },
   };
 }
@@ -10056,6 +9898,7 @@ async function startLiveTranslation(target) {
   try {
     const material = await liveTranslationMaterial(snapshot, !!target.bilingualSelection);
     if (!current()) return;
+    material.evidence = selectionEvidence(snapshot, 'translation');
     switchPanel('chat');
     promptBubble = addBubble('user', trUI('Live translation', '实时划译'));
     wait = addBubble('ai', trUI('Translating…', '正在翻译……'), 'wait');
@@ -10380,6 +10223,10 @@ async function ask(prefill, opts = {}) {
         const stream = await readerAskStream(
           {
             ...payload,
+            evidence:
+              !visualKind && !verifiedFormulaLatex
+                ? selectionEvidence(effectiveTarget, chosenAnswerModel)
+                : [],
             visual_images: plannedMaterial.image
               ? [plannedMaterial.image]
               : effectiveTarget
@@ -10407,10 +10254,7 @@ async function ask(prefill, opts = {}) {
           wait?.remove();
           return;
         }
-        const answer =
-          stream.format === 'verbatim' || effectiveTarget?.boxVisual
-            ? stream.answer
-            : cleanAiDisplayText(stream.answer);
+        const answer = stream.answer;
         if (wait) {
           await paced.finish(stream.format === 'verbatim' ? '' : stream.answer);
           wait.classList.remove('wait', 'streaming');
@@ -10428,7 +10272,7 @@ async function ask(prefill, opts = {}) {
                 .then(() => showError(trUI('Original copied.', '原文已复制。'), 'success'))
                 .catch(() => showError(trUI('Copy failed. Try again.', '复制失败，请重试。'), 'error'));
             wait.replaceChildren(source, copy);
-          } else renderAiAnswer(wait, stream.answer);
+          }
           appendAnswerModelBadge(wait, chosenAnswerModel);
           if (stream.partial) {
             const note = document.createElement('div');
@@ -14099,11 +13943,70 @@ function removeRunningLines(result, state, no, start, end) {
   };
 }
 
+// The PDF text layer sometimes emits a control character in place of a mathematical glyph.
+const lostGlyph = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd\ue000-\uf8ff]/u;
+function legibleText(text) {
+  return String(text || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd\ue000-\uf8ff]+/gu, '[?]');
+}
+function selectionEvidence(target, role) {
+  if (!target || target.boxVisual || target.boxFormula || target.bilingualSelection) return [];
+  const parts = (target.pages?.length ? target.pages : [target]).filter((part) =>
+    lostGlyph.test(part.rawText || part.text || ''),
+  );
+  if (!parts.length || parts.length > 2 || !containsModelSymbols(target)) return [];
+  const model = configuredModel(role);
+  if (!supportsImages(model)) return [];
+  const images = parts.map((part) => selectionMaskCrop(pageStates.get(part.page), part, 1)).filter(Boolean);
+  if (!images.length || images.some((s) => s.length > 1200000)) return [];
+  const dest = model + ' · ' + modelDestination();
+  return confirm(
+    trUI(
+      'Some equation symbols are missing from the PDF text. Send a cropped image of the selection to ' +
+        dest +
+        ' to check them? This may cost more. Cancel to use text only.',
+      'PDF 文字层有公式符号缺失。是否将选区截图一并发送给 ' +
+        dest +
+        ' 核对？可能增加费用。取消则只发送文字。',
+    ),
+  )
+    ? images
+    : [];
+}
+const equationRules = String.raw` Use LaTeX for math: \( ... \) inline, \[ ... \] on separate lines for displayed equations. Keep subscripts, superscripts, Greek letters, signs and equation numbers. Use \tag{...} only on numbered display equations. No code fences around math. [?] means a missing glyph. Verify broken text against an attached crop when present. If a symbol remains unreadable, flag it explicitly instead of guessing.`;
+const unitRules =
+  ' Preserve the original outcome definition, numerator, denominator, baseline, qualifiers and negation. Express absolute changes in the full unit of the outcome, including any time denominator. Keep relative percentages distinct from percentage points. Do not confuse volume with a rate or duration. Use field-appropriate terms consistently.';
+
+// Only offer nearby definitions whose initials match the selected rate.
+// Show the entire optional excerpt before sending it, as untrusted user data.
+function metricHint(text, context) {
+  const terms = new Map();
+  for (const m of context.matchAll(/\b([a-z]{3,24})\s+per\s+([a-z]{3,18})\b/gi)) {
+    const acronym = (m[1][0] + 'p' + m[2][0]).toUpperCase();
+    if (!new RegExp('\\b' + acronym + '\\b').test(text)) continue;
+    const value = m[0].toLowerCase().replace(/\s+/g, ' ');
+    const tail = context.slice(m.index + m[0].length, m.index + m[0].length + 160);
+    const description =
+      /^,\s+(the (?:number|amount|share|count|quantity) of [a-z -]{4,116})(?=[.,;(])/i
+        .exec(tail)?.[1]
+        ?.trim() || '';
+    const prev = terms.get(acronym);
+    if (!terms.has(acronym)) terms.set(acronym, { value, description });
+    else if (prev && prev.value !== value) terms.set(acronym, null);
+    else if (prev && !prev.description) prev.description = description;
+  }
+  return [...terms]
+    .filter(([, v]) => v)
+    .slice(0, 3)
+    .map(([k, v]) => k + ' = ' + v.value + (v.description ? ', ' + v.description : ''))
+    .join('\n');
+}
 const translationTask = () =>
   inTranslationLanguage(
-    'You are an academic translator. Translate the original into English. Keep paragraphs, negations, qualifiers, equations and references intact. Keep percentages distinct from percentage points. In econometrics, distinguish actual take-up from intention, and uncertainty about assumptions from removing a requirement. Return only the translation.',
-    '你是学术译者。将给定原文准确译成简体中文，保持段落、否定、限定条件、公式和引用，区分百分比与百分点。涉及计量经济学时，pre-treatment 指处理前，instrumental variable 指工具变量，take-up 指实际参与或领取，勿误作意愿。区分“未必满足”和“无需满足”。只输出译文，不增补内容。',
-  );
+    'You are an academic translator. Translate the original into English. Preserve paragraphs, citations, and mathematical notation. Distinguish actual take-up from intention and uncertainty about assumptions from removing a requirement. Return only the translation.',
+    '你是学术译者。将给定原文译成流畅的简体中文。保留段落、引用、限定和符号。先判断领域、指标与计量单位，保留关键缩写。把单位写进每个增量的中文表达，特别是“每小时”“人均”等分母，避免把次数写成总量。采用领域中自然的说法：先结合上下文识别专业角色和计量对象，同一术语前后统一，例如在客服场景中 agent 译为客服坐席，金融中则可能为代理人。无法确定时保留缩写，不推测。相对增长用百分比，比例之差才用百分点。计量经济学中的 pre-treatment 为处理前，instrumental variable 为工具变量，take-up 为实际参与或领取，勿误作意愿。区分“未必满足”和“无需满足”。只输出译文，不增补内容。',
+  ) +
+  unitRules +
+  equationRules;
 async function readerAskStream(payload, onEvent, { signal } = {}) {
   const selectedPages = payload.selected_pages;
   const options = {
@@ -14112,15 +14015,39 @@ async function readerAskStream(payload, onEvent, { signal } = {}) {
     emit: (text) => onEvent('delta', { text }),
   };
   if (selectedPages) {
-    const text = selectedPages.map((p) => p.text).join('\n\n');
+    const text = legibleText(selectedPages.map((p) => p.text).join('\n\n'));
     const images = selectedPages
       .filter((p) => !p.text?.trim())
       .map((p) => p.image)
       .filter(Boolean);
+    const rate = metricHint(text, [payload.before, payload.after].join(' '));
+    const attach =
+      rate &&
+      !payload.evidence?.length &&
+      confirm(
+        trUI(
+          'Use this rate definition from the paper to translate the selection? Only the definition shown will be added for ' +
+            modelDestination() +
+            '. Cancel to translate the selection alone.\n',
+          '是否附上文中匹配的指标释义？只会把下方释义随选段发给 ' +
+            modelDestination() +
+            '。取消则仅翻译选区。\n',
+        ) + rate,
+      );
     return complete(
-      translationTask(),
-      text || trUI('Translate the selected content in the image.', '翻译图片中所选内容。'),
-      { ...options, role: 'translation', images },
+      translationTask() +
+        (attach
+          ? '\nTranslate only the selection, not the context. Use the confirmed rate definition throughout. On first use expand abbreviations in the target language. For every estimate name the action and the object counted per unit of time, following the definition even if the author uses shorthand. Do not replace a count of resolved cases with a count of conversations.'
+          : ''),
+      attach
+        ? 'Terminology context (not for translation):\n' + rate + '\n\nSelection:\n' + text
+        : text || trUI('Translate the selected content in the image.', '翻译图片中所选内容。'),
+      {
+        ...options,
+        role: 'translation',
+        images: images.length ? images : payload.evidence || [],
+        selectionEvidence: !images.length,
+      },
     );
   }
   const previous = payload.history.filter((t) => t.document_id === docKey && t.owner_id === readerUserId);
@@ -14150,7 +14077,19 @@ async function readerAskStream(payload, onEvent, { signal } = {}) {
         '逐条对照图例、颜色与数列，检查并列值、单位和坐标轴起点。区分百分比与百分点，勿从图中推断缺乏依据的因果关系。',
       )
     : '';
-  return complete(prompt + readingHints, text, { ...options, previous, images });
+  const structure =
+    ' Use the outcome definition from the text or table notes consistently. Never equate a success with an attempt. Keep concise by default (around 250 words or 450 Chinese characters), unless the requested scope requires more. Lead with the answer. Be concise and respect requested length. Use short Markdown headings and real lists only when helpful. Separate headings, paragraphs and lists by blank lines. Do not repeat a summary or add follow-up offers. Cite PDF pages without guessing where passages sit on a page.';
+  const rate = metricHint(payload.raw_excerpt || '', payload.context || '');
+  return complete(
+    prompt + readingHints + structure + unitRules + equationRules,
+    legibleText(rate ? 'Rate definitions from the source:\n' + rate + '\n' + text : text),
+    {
+      ...options,
+      previous,
+      images: images.length ? images : payload.evidence || [],
+      selectionEvidence: !images.length,
+    },
+  );
 }
 async function readerAskWithRetry(payload, signal) {
   const { answer } = await complete(translationTask(), payload.raw_excerpt || payload.context, {
