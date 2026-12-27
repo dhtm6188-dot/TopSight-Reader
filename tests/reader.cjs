@@ -97,7 +97,10 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     await p.fill('#secret', key);
     await p.fill('#fast', 'fast');
     await p.fill('#deep', 'deep');
-    await p.fill('#vision', 'vision');
+    await p.fill('#translation', 'live-only');
+    await p.fill('#bilingual', 'bilingual-only');
+    await p.fill('#formula', 'ocr-only');
+    await p.fill('#chart', 'chart-only');
     await click(p, '#api-test');
     await p.waitForSelector('#api-status:has-text("连接成功")');
     await click(p, '#settings .primary');
@@ -174,6 +177,11 @@ const url = process.env.READER_URL || 'http://127.0.0.1:18746/',
     await p.waitForSelector('#bilingualview:has-text("段的译文")');
     await p.waitForTimeout(500);
     await p.locator('.word-download-ready button').click();
+    assert(requests.some((r) => r.model === 'live-only' && r.messages[0].content.includes('学术译者')));
+    assert(
+      requests.some((r) => r.model === 'bilingual-only' && r.messages[0].content.includes('编号的段落')),
+    );
+    assert(requests.some((r) => r.model === 'deep' && r.messages[0].content.includes('辅助导读')));
     await shot(p, 'bilingual');
     const marker = p.locator('.flow-pair-head .reader-bookmark-mark').first();
     if (await marker.isVisible()) {

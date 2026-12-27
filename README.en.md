@@ -45,7 +45,7 @@ On Windows, use `py -3` in place of `python3`. The first command downloads and v
 
 ## Connect your model
 
-1. Open **API settings** and choose a provider. The endpoint and four model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
+1. Open **API settings** and choose a provider. The endpoint and six model roles are filled in. Choose **Custom API** for a different Chat Completions endpoint.
 2. Paste your own key, then select **Translate into**. Ollama on your computer can run without a key. For English papers, choose Simplified Chinese if you want a Chinese translation.
 3. Test one feature or confirm **Test all**. Each enabled check sends one synthetic question or image, up to seven requests, which your provider may bill. Tests never use the open paper. **Save settings** enables the configuration. Reading, local notes and LaTeX export need no model.
 
@@ -53,13 +53,20 @@ On Windows, use `py -3` in place of `python3`. The first command downloads and v
 
 These public presets are starting points for your own account. Access depends on your provider and region. A passing check verifies one example only. Review mathematical notation against the original.
 
-| Provider | Quick chat and translation | In-depth chat and guide | Equations, charts, scanned pages |
+| Task | [Qwen · Beijing](https://help.aliyun.com/zh/model-studio/get-api-key) | [OpenAI](https://platform.openai.com/api-keys) | [Local Ollama](https://docs.ollama.com/api/openai-chat-completions) |
 | --- | --- | --- | --- |
-| [Qwen · Beijing](https://help.aliyun.com/zh/model-studio/get-api-key) | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) |
-| [OpenAI](https://platform.openai.com/api-keys) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | gpt-5.4-mini |
-| [Local Ollama](https://docs.ollama.com/api/openai-chat-completions) | qwen3-vl:4b | qwen3-vl:4b | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+| Quick chat | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+| In-depth chat and guide | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | qwen3-vl:4b |
+| Live translation | qwen-plus | gpt-5.4-mini | qwen3-vl:4b |
+| Bilingual reading | qwen-plus | gpt-5.4 | qwen3-vl:4b |
+| Equation OCR | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) | gpt-5.4-mini | qwen3-vl:4b |
+| Chart reading and scans | qwen3-vl-plus | gpt-5.4-mini | qwen3-vl:4b |
 
-For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you only have a text model, leave **Vision** empty. Images will stay on the device. **Bilingual** and **Guide** test structured output separately. If only one fails, adjust the corresponding model and retest that row. Use the [regional Qwen endpoint](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) for accounts outside Beijing.
+**One provider** is enough for all six roles. For a mixed setup, choose Qwen for text and equations, expand **Separate providers for equations and charts**, and set **Chart reading** to OpenAI. Enter a separate key for that connection, test the chart row, and save. You can also override Equation OCR independently. Changing a provider resets the affected model and key. Each override sends its image and related material to the selected endpoint without previous chat turns. A failed request does not fall back to a different provider.
+
+**Why these picks?** In a small trial with synthetic examples, qwen3-vl-plus preserved four equation structures, while gpt-5.4-mini read three charts correctly. We chose qwen-plus for translation after two econometrics passages highlighted errors with qwen-flash. Check percent versus percentage points, causal claims, series labels and mathematical symbols in your own documents. These examples do not establish an accuracy rate.
+
+For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you only have a text model, leave **Equation OCR** and **Chart reading** empty. Images will stay on the device. **Bilingual** and **Guide** test structured output separately. If only one fails, adjust the corresponding model and retest that row. Use the [regional Qwen endpoint](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) for accounts outside Beijing.
 
 [![English model and translation settings](docs/settings-en.png)](docs/settings-en.png)
 
@@ -70,9 +77,9 @@ For a first local setup, start Ollama and run `ollama pull qwen3-vl:4b`. If you 
 | Live translation or bilingual reading | Selected passages as you highlight them, or batches of text as you read. Bilingual mode may prepare a nearby page. |
 | Reading guide | After confirmation, up to about 30,000 characters sampled from the paper. Check the linked passages before relying on a claim. |
 
-A blank in-depth or translation field uses the quick model. One setup uses one endpoint. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
+Blank in-depth and live translation fields use the quick model. A blank bilingual field uses the live translation model. Clearing either image model disables that task. The reader forwards data to your chosen service only for features you enable. Only share material you have permission to send.
 
-**Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. The key, custom endpoint and edited model IDs are session-only. Switching providers clears the key field. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
+**Protect your key.** Prefer the [local edition](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest) for private documents and personal keys. The static page connects directly to the provider, which must allow browser requests. The local edition relays requests through the loopback server. The reader only remembers the provider preset and translation language across reloads. The key, custom endpoint and edited model IDs are session-only. Changing the main provider clears all key fields. Image overrides are session-only and require their own keys unless they use a local keyless endpoint. Never put a key in a URL or issue report. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
 
 ## Protect your library
 
@@ -92,6 +99,7 @@ node tests/reader.cjs
 node tests/reading.cjs
 node tests/model.cjs
 node tests/setup.cjs
+node tests/providers.cjs
 python3 tests/subpath.py
 ```
 

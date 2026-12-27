@@ -3455,7 +3455,7 @@ function cancelTextDrag(e) {
   clearSelection();
 }
 function setFormulaBoxMode(active, message = true) {
-  if (active && !apiReady('vision')) return;
+  if (active && !apiReady('formula')) return;
   if (active && visualBoxMode) setVisualBoxMode(false, false);
   formulaBoxMode = !!active;
   els.formulaBox.classList.toggle('active', formulaBoxMode);
@@ -3495,7 +3495,7 @@ function setFormulaBoxMode(active, message = true) {
   else if (message) showError(trUI('Equation selection off.', '已退出公式提取。'), 'info');
 }
 function setVisualBoxMode(active, message = true) {
-  if (active && !apiReady('vision')) return;
+  if (active && !apiReady('chart')) return;
   if (active && formulaBoxMode) setFormulaBoxMode(false, false);
   visualBoxMode = !!active;
   els.visualBox.classList.toggle('active', visualBoxMode);
@@ -9516,7 +9516,7 @@ async function formulaImageDataUrl(file) {
   }
 }
 async function uploadFormulaImage(file, { pasted = false } = {}) {
-  if (!apiReady('vision')) return;
+  if (!apiReady('formula')) return;
   if (asking) {
     showError(trUI('Wait for the current task to finish.', '上一项任务仍在处理中，请稍候。'), 'info');
     return;
@@ -10829,7 +10829,7 @@ els.formulaPasteInput?.addEventListener('keydown', (event) => {
   }
 });
 els.formulaUpload.onclick = () => {
-  if (apiReady('vision')) els.formulaUploadFile.click();
+  if (apiReady('formula')) els.formulaUploadFile.click();
 };
 els.formulaUploadFile?.addEventListener('change', chooseUploadedFormulaImage);
 document.addEventListener('paste', pasteFormulaImage);
@@ -14040,8 +14040,8 @@ function removeRunningLines(result, state, no, start, end) {
 
 const translationTask = () =>
   inTranslationLanguage(
-    'You are an academic translator. Translate the original into English. Keep paragraphs, negations, qualifiers, equations and references intact. Return only the translation.',
-    '你是学术译者。将给定原文准确译成简体中文，保持段落、否定、限定条件、公式和引用，只输出译文，不增补内容。',
+    'You are an academic translator. Translate the original into English. Keep paragraphs, negations, qualifiers, equations and references intact. Keep percentages distinct from percentage points. In econometrics, distinguish actual take-up from intention, and uncertainty about assumptions from removing a requirement. Return only the translation.',
+    '你是学术译者。将给定原文准确译成简体中文，保持段落、否定、限定条件、公式和引用，区分百分比与百分点。涉及计量经济学时，pre-treatment 指处理前，instrumental variable 指工具变量，take-up 指实际参与或领取，勿误作意愿。区分“未必满足”和“无需满足”。只输出译文，不增补内容。',
   );
 async function readerAskStream(payload, onEvent, { signal } = {}) {
   const selectedPages = payload.selected_pages;
@@ -14083,7 +14083,13 @@ async function readerAskStream(payload, onEvent, { signal } = {}) {
     (payload.raw_excerpt ? trUI('\nSelection\n', '\n选区\n') + payload.raw_excerpt : '') +
     trUI('\nCurrent question\n', '\n当前问题\n') +
     payload.question;
-  return complete(prompt, text, { ...options, previous, images });
+  const readingHints = images.length
+    ? trUI(
+        ' Match each series to its legend before reading values. Check ties, units and axis origins. Distinguish percentages from percentage points and avoid unsupported causal claims.',
+        '逐条对照图例、颜色与数列，检查并列值、单位和坐标轴起点。区分百分比与百分点，勿从图中推断缺乏依据的因果关系。',
+      )
+    : '';
+  return complete(prompt + readingHints, text, { ...options, previous, images });
 }
 async function readerAskWithRetry(payload, signal) {
   const { answer } = await complete(translationTask(), payload.raw_excerpt || payload.context, {
@@ -14115,8 +14121,8 @@ async function recognizeFormula({ body, signal }) {
   const mixed = extract_mode !== 'formula';
   const task =
     trUI(
-      'Transcribe the math in this image. Preserve indices, limits, matrices and numbering. No commentary or code fences.',
-      '识别截图中的数学内容。保留上下标、上下限、矩阵和编号，不解释，不输出代码围栏。',
+      'Transcribe the math in this image. Preserve indices, limits, matrices and numbering. Distinguish a matrix named Sigma from a summation operator. No commentary or code fences.',
+      '识别截图中的数学内容。保留上下标、上下限、矩阵和编号，区分矩阵名称 Σ 和求和符号 ∑。不解释，不输出代码围栏。',
     ) +
     (mixed
       ? trUI(
@@ -14128,6 +14134,7 @@ async function recognizeFormula({ body, signal }) {
           '仅输出一条可以直接排版的 LaTeX 公式，不含美元符号或外层定界符。',
         ));
   const response = await complete(task, trUI('Transcribe this image.', '请转写图中内容。'), {
+    role: 'formula',
     images: [...new Set(formula_images)],
     mode: answerModel,
     signal,
@@ -14278,7 +14285,7 @@ async function flowRequestOnce(flow, payload) {
   const id = crypto.randomUUID(),
     controller = new AbortController();
   flow.requests.set(id, controller);
-  const opts = { role: 'translation', mode: answerModel, signal: controller.signal };
+  const opts = { role: 'bilingual', mode: answerModel, signal: controller.signal };
   const targetPrefix = targetLanguage() === 'zh' ? 'paragraph:' : 'en:paragraph:';
   const lookup = (source) => active?.translations?.[targetPrefix + source];
   function remember(source, value) {

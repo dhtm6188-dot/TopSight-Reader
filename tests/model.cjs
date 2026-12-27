@@ -37,7 +37,7 @@ const stub = http.createServer((req, res) => {
       );
       return res.end('data: [DONE]\n\n');
     }
-    const content = payload.model === 'vision' ? 'x=\\frac{1}{2}' : 'OK';
+    const content = payload.model === 'ocr-only' ? 'x=\\frac{1}{2}' : 'OK';
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }));
   });
@@ -67,7 +67,8 @@ const stub = http.createServer((req, res) => {
     await p.waitForSelector('#api-status:has-text("密钥无效")');
     assert(!(await p.innerText('body')).includes('sensitive-provider-error'));
     await p.fill('#fast', 'fast');
-    await p.fill('#vision', 'vision');
+    await p.fill('#formula', 'ocr-only');
+    await p.fill('#chart', 'chart-only');
     await p.click('#api-test');
     await p.waitForSelector('#api-status:has-text("连接成功")');
     await p.click('#settings .primary');
@@ -93,7 +94,9 @@ const stub = http.createServer((req, res) => {
     assert(
       received.some(
         (r) =>
-          r.stream && r.model === 'vision' && r.messages.at(-1).content.some((c) => c.type === 'image_url'),
+          r.stream &&
+          r.model === 'chart-only' &&
+          r.messages.at(-1).content.some((c) => c.type === 'image_url'),
       ),
     );
     await p.click('#formulabox');
@@ -101,7 +104,7 @@ const stub = http.createServer((req, res) => {
     await p.waitForSelector('#formulalist .note-card');
     await p.waitForTimeout(420);
     await shot('ocr');
-    assert(received.some((r) => !r.stream && r.model === 'vision'));
+    assert(received.some((r) => !r.stream && r.model === 'ocr-only'));
     assert.deepEqual(issue, []);
     console.log(
       'OK loopback adapter, rejected key, SSE, chart crop, formula crop',

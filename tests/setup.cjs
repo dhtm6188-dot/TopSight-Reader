@@ -66,7 +66,7 @@ const seen = [],
     await p.fill('#secret', key);
     await p.selectOption('#provider', 'qwen');
     assert.equal(await p.inputValue('#secret'), '');
-    assert.equal(await p.inputValue('#vision'), 'qwen3-vl-plus');
+    assert.equal(await p.inputValue('#formula'), 'qwen3-vl-plus');
     await p.fill('#secret', key);
     await p.click('#check-all');
     assert.equal(seen.length, 0);
@@ -76,7 +76,7 @@ const seen = [],
     assert.equal(await p.locator('.probe[data-state=pass]').count(), 7);
     assert.deepEqual(
       seen.map((x) => x.model),
-      ['qwen-flash', 'qwen-plus', 'qwen-flash', 'qwen-plus', 'qwen-flash', 'qwen3-vl-plus', 'qwen3-vl-plus'],
+      ['qwen-flash', 'qwen-plus', 'qwen-plus', 'qwen-plus', 'qwen-plus', 'qwen3-vl-plus', 'qwen3-vl-plus'],
     );
     assert(!JSON.stringify(seen).includes(fromPaper));
     assert(!JSON.stringify(seen).includes('Reading beyond'));
@@ -86,11 +86,11 @@ const seen = [],
         assert(item.messages[1].content[1].image_url.url.startsWith('data:image/png;base64,'));
       else assert.equal(typeof item.messages[1].content, 'string');
     }
-    await p.fill('#vision', 'wrong-result');
+    await p.fill('#formula', 'wrong-result');
     assert.equal(await p.locator('.probe[data-state=pass]').count(), 0);
     await p.click('#probe-formula');
     await p.waitForSelector('#row-formula[data-state=mismatch]');
-    await p.fill('#vision', 'qwen-plus');
+    await p.fill('#chart', 'qwen-plus');
     assert(await p.isDisabled('#probe-chart'));
     await p.fill('#fast', 'deny');
     await p.click('#check-all');

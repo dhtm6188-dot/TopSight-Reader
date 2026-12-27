@@ -1,6 +1,7 @@
 import {
   presets,
   roles,
+  imageRoles,
   checks,
   checkLabels,
   modelFor,
@@ -11,7 +12,7 @@ import {
 // Session-only credentials. Neither settings nor authorization headers enter the library.
 export const localMode = location.origin === 'http://127.0.0.1:18746';
 const byId = (id) => document.getElementById(id);
-const fields = ['endpoint', 'fast', 'deep', 'translation', 'vision'];
+const fields = ['endpoint', 'fast', 'deep', 'translation', 'bilingual', 'formula', 'chart'];
 
 let config = null;
 const dialog = byId('settings'),
@@ -31,43 +32,138 @@ function check(text, key) {
       ),
     );
 }
-function readForm() {
-  const values = Object.fromEntries(fields.map((id) => [id, byId(id).value.trim()]));
+// An override is a complete connection, never a replacement URL paired with the primary key.
+function connectionFor(settings, role) {
+  return settings.routes?.[role] || settings;
+}
+function clearSecrets() {
+  for (const id of ['secret', ...imageRoles.map((r) => r + '-secret')]) byId(id).value = '';
+}
+function focusInvalid(error) {
+  if (!error.inputId) return;
+  if (imageRoles.some((role) => error.inputId.startsWith(role + '-'))) byId('routing').open = true;
+  byId(error.inputId)?.focus();
+}
+function readConnection(prefix, choice, selected) {
+  const endpoint = byId(prefix + 'endpoint').value.trim();
+  const key = byId(prefix + 'secret').value.trim();
+  const fail = (message, field = 'endpoint') => {
+    throw Object.assign(Error(message), { inputId: prefix + field });
+  };
+  const preset = presets()[choice];
+  if (!preset || (choice !== 'custom' && endpoint !== preset.endpoint))
+    fail(trUI('Please select the provider again.', '请重新选择服务商。'));
   let url;
   try {
-    url = new URL(values.endpoint);
+    url = new URL(endpoint);
   } catch {
-    throw Error(trUI('Enter a complete API endpoint.', '请填写完整的 API 地址。'));
+    fail(trUI('Enter a complete API endpoint.', '请填写完整的 API 地址。'));
   }
+  const loopback = ['localhost', '127.0.0.1'].includes(url.hostname);
   if (
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
-    !(
-      url.protocol === 'https:' ||
-      (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
-    )
+    !(url.protocol === 'https:' || (url.protocol === 'http:' && loopback))
   )
-    throw Error(
+    fail(
       trUI(
-        'Use HTTPS or a local endpoint. Keep keys out of the URL.',
-        '仅支持 HTTPS 或本机接口。请勿把密钥放入地址中。',
+        'Use HTTPS or a local endpoint without embedded credentials.',
+        '请使用 HTTPS 或本机接口，地址中不能包含密钥。',
       ),
     );
   const path = url.pathname.replace(/\/+$/, '');
   url.pathname = path.endsWith('/chat/completions') ? path : (path || '/v1') + '/chat/completions';
-  if (!values.fast || !values.fast.trim())
-    throw Error(trUI('Enter a quick model ID.', '请填写快速模型 ID。'));
-  const key = byId('secret').value.trim();
-  if (!key && !['localhost', '127.0.0.1'].includes(url.hostname))
-    throw Error(trUI('Enter an API key.', '请填写 API Key。'));
-  check(JSON.stringify(values), key);
-  if (/\s/.test(key)) throw Error(trUI('Remove spaces from the key.', '密钥中不能包含空白字符。'));
-  const preset = presets()[provider.value];
-  if (provider.value !== 'custom' && values.endpoint !== preset.endpoint)
-    throw Error(trUI('Select the provider again.', '请重新选择服务商。'));
-  return { ...values, provider: provider.value, key, url: url.href };
+  if (!key && !loopback) fail(trUI('Enter a separate key for ', '请填写对应密钥：') + url.origin, 'secret');
+  if (/\s/.test(key)) fail(trUI('Remove spaces from the key.', '密钥中不能包含空白字符。'), 'secret');
+  check(JSON.stringify(selected), key);
+  return { provider: choice, key, url: url.href, endpoint };
+}
+function readForm(requested) {
+  const selected = values(),
+    routes = {};
+  const ids = requested || [
+    'fast',
+    'deep',
+    'translation',
+    'bilingual',
+    ...imageRoles.filter((r) => selected[r]),
+  ];
+  const needed = new Set(ids);
+  const options = {};
+  for (const role of imageRoles) {
+    const choice = byId(role + '-provider').value;
+    if (!choice || !needed.has(role)) continue;
+    options[role] = byId(role + '-endpoint').value;
+    needed.delete(role);
+  }
+  const publicValues = {
+    ...selected,
+    ...Object.fromEntries(Object.entries(options).map(([r, v]) => [r + 'Url', v])),
+  };
+  for (const field of ['secret', 'formula-secret', 'chart-secret'])
+    check(JSON.stringify(publicValues), byId(field).value.trim());
+  if (needed.size && !selected.fast)
+    throw Object.assign(Error(trUI('Enter a quick model ID.', '请填写快速模型 ID。')), { inputId: 'fast' });
+  const primary = needed.size ? readConnection('', provider.value, publicValues) : {};
+  for (const role of Object.keys(options)) {
+    routes[role] = readConnection(role + '-', byId(role + '-provider').value, publicValues);
+  }
+  return { ...selected, ...primary, routes };
+}
+function setImageProvider(role, id, endpoint) {
+  const choice = byId(role + '-provider');
+  choice.value = id;
+  const preset = presets()[id || provider.value];
+  byId(role + '-secret').value = '';
+  byId(role + '-secret-wrap').hidden = !id || id === 'ollama';
+  const custom = id === 'custom';
+  byId(role + '-endpoint-wrap').hidden = !custom;
+  byId(role + '-endpoint').value = endpoint || preset.endpoint;
+  byId(role + '-destination').textContent = id && !custom ? preset.endpoint : '';
+  byId(role).value = preset[role];
+}
+function renderImageProviders() {
+  const target = byId('image-routes');
+  target.replaceChildren();
+  for (const role of imageRoles) {
+    const title = roles().find((row) => row[0] === role)[1];
+    const box = make('div', 'route-box'),
+      selection = make('label', 'route-choice', title);
+    const list = make('select', '');
+    list.id = role + '-provider';
+    list.add(new Option(trUI('Use main provider', '使用主服务商'), ''));
+    for (const [id, item] of Object.entries(presets())) list.add(new Option(item.label, id));
+    selection.append(list);
+    const origin = make('small', '');
+    origin.id = role + '-destination';
+    box.append(selection, origin);
+    for (const name of ['endpoint', 'secret']) {
+      const label = make(
+        'label',
+        '',
+        title + ' · ' + (name === 'secret' ? 'API Key' : trUI('Endpoint', '接口地址')),
+      );
+      const input = make('input', '');
+      input.type = name === 'secret' ? 'password' : 'url';
+      input.spellcheck = false;
+      input.autocomplete = name === 'secret' ? 'new-password' : 'off';
+      input.id = role + '-' + name;
+      label.id = input.id + '-wrap';
+      input.placeholder =
+        name === 'secret'
+          ? trUI('Separate key for this task', '本项单独使用的密钥')
+          : 'https://api.example.com/v1';
+      label.append(input);
+      box.append(label);
+    }
+    list.onchange = () => {
+      setImageProvider(role, list.value);
+      resetChecks();
+    };
+    target.append(box);
+  }
 }
 let testing = null;
 const provider = byId('provider'),
@@ -89,13 +185,16 @@ function resetChecks() {
   status.textContent = '';
   for (const [id, role] of Object.entries(checks)) {
     const model = modelFor(values(), role);
-    const usable = role === 'vision' ? supportsImages(model) : !!model;
+    const usable = imageRoles.includes(role) ? supportsImages(model) : !!model;
     const row = byId('row-' + id);
-    row.querySelector('small').textContent = model || trUI('Not set', '未填写');
+    const override = imageRoles.includes(role) && byId(role + '-provider').value;
+    row.querySelector('small').textContent = model
+      ? (override ? presets()[override].label + ' · ' : '') + model
+      : trUI('Not set', '未填写');
     row.dataset.state = usable ? 'untested' : 'missing';
     row.querySelector('.probe-state').textContent = usable
       ? trUI('Untested', '未检测')
-      : role === 'vision'
+      : imageRoles.includes(role)
         ? trUI('Needs vision', '需视觉模型')
         : trUI('No model', '未配模型');
     row.querySelector('button').disabled = !usable;
@@ -104,6 +203,11 @@ function resetChecks() {
 function labelPanel() {
   const strings = {
     'provider-label': trUI('1  Choose your provider', '1  选择服务商'),
+    'routing-title': trUI('Separate providers for equations and charts', '分别设置公式与图表服务商'),
+    'routing-help': trUI(
+      'Optional. Overrides require their own keys. Image requests go to the provider chosen here, without previous chat turns.',
+      '可选。单独指定服务商需另填密钥。图片和相关问题会发给指定服务商，不附带历史对话。',
+    ),
     'target-label': trUI('Translate into', '翻译目标语言'),
     'endpoint-label': trUI('Chat Completions endpoint', '兼容接口地址'),
     'check-heading': trUI('2  Test features', '2  检测功能'),
@@ -113,8 +217,8 @@ function labelPanel() {
       '每项发送 1 个自制样例，不使用你的论文。接口可能收费。',
     ),
     'test-note': trUI(
-      'A pass applies to the example only. The translation model must return JSON for bilingual view.',
-      '通过仅代表样例符合预期。双语阅读需要翻译模型能按要求返回 JSON。',
+      'A pass applies to the example only. Guide and bilingual models need structured output. Check units, legends and math against the source.',
+      '通过仅代表样例符合预期。导读和双语模型须支持结构化输出。请核对单位、图例和公式。',
     ),
     'privacy-title': trUI('What leaves this device?', '哪些内容会发给模型？'),
     'privacy-text': trUI(
@@ -156,9 +260,11 @@ function renderFields() {
     input.placeholder =
       id === 'fast'
         ? trUI('Model ID', '模型 ID')
-        : id === 'vision'
+        : imageRoles.includes(id)
           ? trUI('Empty disables images', '留空禁用图片')
-          : trUI('Same as Quick', '沿用快速模型');
+          : id === 'bilingual'
+            ? trUI('Use live translation', '沿用实时划译')
+            : trUI('Same as Quick', '沿用快速模型');
     copy.append(make('b', '', title), make('small', '', help));
     label.append(copy, input);
     root.append(label);
@@ -195,8 +301,13 @@ function applyPreset(id, modelsOnly = false) {
     byId('secret').value = '';
     byId('endpoint').value = preset.endpoint;
   }
-  for (const [field] of roles()) byId(field).value = preset[field];
   provider.value = id;
+  for (const [field] of roles()) byId(field).value = preset[field];
+  for (const role of imageRoles) {
+    if (!modelsOnly) setImageProvider(role, '');
+    else byId(role).value = presets()[byId(role + '-provider').value || id][role];
+  }
+  if (!modelsOnly) byId('routing').open = false;
   byId('endpoint-wrap').hidden = id !== 'custom';
   byId('secret-wrap').hidden = id === 'ollama';
   byId('ollama-command').hidden = id !== 'ollama';
@@ -227,8 +338,13 @@ function openSettings() {
     saved = localStorage.getItem(presetKey);
   } catch {}
   const id = config?.provider || (Object.hasOwn(table, saved) ? saved : defaultProvider());
+  renderImageProviders();
   applyPreset(id);
   if (config) {
+    for (const [role, connection] of Object.entries(config.routes)) {
+      setImageProvider(role, connection.provider, connection.endpoint);
+      byId('routing').open = true;
+    }
     for (const field of fields) byId(field).value = config[field] || '';
     if (config.key)
       byId('secret').placeholder = trUI('Re-enter key to save changes', '修改设置需重新输入密钥');
@@ -250,15 +366,19 @@ function stopTesting() {
 }
 dialog.onclose = () => {
   stopTesting();
-  byId('secret').value = '';
+  clearSecrets();
 };
 byId('api-open').onclick = openSettings;
+byId('routing').addEventListener('toggle', () => {
+  if (byId('routing').open && dialog.open) byId('routing').scrollIntoView({ block: 'center' });
+});
 provider.onchange = () => applyPreset(provider.value);
 byId('settings-form').addEventListener('input', (e) => {
   if (e.target.id === 'endpoint') {
     byId('secret').value = '';
     destination();
   }
+  for (const role of imageRoles) if (e.target.id === role + '-endpoint') byId(role + '-secret').value = '';
   if (e.target.id !== 'provider') resetChecks();
 });
 byId('forget').onclick = () => {
@@ -285,10 +405,11 @@ byId('settings-form').onsubmit = (event) => {
     window.chooseTarget(target.value);
     byId('api-open').textContent = trUI('API configured', 'API 已配置');
     window.dispatchEvent(new Event('reader-config'));
-    byId('secret').value = '';
+    clearSecrets();
     dialog.close();
   } catch (e) {
     status.textContent = e.message;
+    focusInvalid(e);
   }
 };
 window.addEventListener('reader-language', () => {
@@ -299,22 +420,26 @@ export function apiReady(role) {
     openSettings();
     return false;
   }
-  if (role === 'vision' && !supportsImages(config.vision)) {
+  if (imageRoles.includes(role) && !supportsImages(config[role])) {
     openSettings();
     status.textContent = visionWarning();
-    byId('vision').focus();
+    byId(role).focus();
     return false;
   }
   return true;
 }
 async function testFeatures(ids) {
   if (testing) return;
+  if (!ids.length) {
+    status.textContent = trUI('Enter a model ID to test.', '请先填入模型 ID。');
+    return;
+  }
   let settings;
   try {
-    settings = readForm();
+    settings = readForm(ids.map((id) => checks[id]));
   } catch (e) {
     status.textContent = e.message;
-    byId('secret').focus();
+    focusInvalid(e);
     return;
   }
   if (
@@ -324,7 +449,7 @@ async function testFeatures(ids) {
         'Send ' + ids.length + ' synthetic tests to ',
         '向以下接口发送 ' + ids.length + ' 次自制样例检测，可能收费，是否继续？ ',
       ) +
-        new URL(settings.url).origin +
+        [...new Set(ids.map((id) => new URL(connectionFor(settings, checks[id]).url).origin))].join(', ') +
         trUI('? Provider charges may apply.', ''),
     )
   )
@@ -422,19 +547,22 @@ export async function complete(task, text, options = {}) {
     openSettings();
     throw Error(trUI('Set up your API first.', '请先配置 API。'));
   }
-  const { url, key } = settings;
-  const role = images.length ? 'vision' : options.role || mode;
+  const role = images.length ? (options.role === 'formula' ? 'formula' : 'chart') : options.role || mode;
+  const { url, key } = connectionFor(settings, role);
   const model = modelFor(settings, role);
-  if (role === 'vision' && !supportsImages(model)) throw Error(visionWarning());
+  if (imageRoles.includes(role) && !supportsImages(model)) throw Error(visionWarning());
   const conversation = [{ role: 'system', content: safety + '\n' + task }];
-  for (const turn of previous.slice(-6)) {
+  for (const turn of settings.routes?.[role] ? [] : previous.slice(-6)) {
     conversation.push(
       { role: 'user', content: String(turn.question).slice(0, 2500) },
       { role: 'assistant', content: String(turn.answer).slice(0, 5000) },
     );
   }
   conversation.push({ role: 'user', content: text });
-  check(JSON.stringify(conversation), key);
+  const guard = (value) => {
+    for (const channel of [settings, ...Object.values(settings.routes || {})]) check(value, channel.key);
+  };
+  guard(JSON.stringify(conversation));
   if (images.length)
     conversation.at(-1).content = [
       { type: 'text', text },
@@ -462,7 +590,7 @@ export async function complete(task, text, options = {}) {
       throw Error(
         trUI('The response is too long. Split your question into parts.', '回答过长，请分段提问。'),
       );
-    check(answer.slice(-200) + value, key);
+    guard(answer.slice(-200) + value);
     answer += value;
     const rest = answer.slice(delivered);
     const end = flush
@@ -475,7 +603,7 @@ export async function complete(task, text, options = {}) {
         ) + 1;
     if (end) {
       const block = rest.slice(0, end);
-      check(block, key);
+      guard(block);
       emit?.(block);
       delivered += end;
     }
@@ -526,7 +654,7 @@ export async function complete(task, text, options = {}) {
       finished = !choice.finish_reason || choice.finish_reason === 'stop';
     }
     if (!answer.trim()) throw Error(trUI('The model returned no readable text.', '模型没有返回可读文本。'));
-    check(answer, key);
+    guard(answer);
     append('', true);
     if (!finished && !emit)
       throw Error(

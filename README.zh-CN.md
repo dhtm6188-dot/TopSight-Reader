@@ -49,7 +49,7 @@ python3 serve.py
 
 ![API 设置](docs/settings-zh.png)
 
-1. 在右上角点 **API 设置**，选服务商。接口地址和四项模型会自动填好。使用其他兼容 Chat Completions 的接口时，选「自定义接口」。
+1. 在右上角点 **API 设置**，选服务商。接口地址和六项模型会自动填好。使用其他兼容 Chat Completions 的接口时，选「自定义接口」。
 2. 粘贴你自己的密钥，选翻译目标语言。用本机 Ollama 可以免填密钥。英文论文需要中文译文时，选「简体中文」。
 3. 单独检测需要的功能，或确认「全部检测」。每项发送一个自制短句或图片，最多 7 次请求，不读当前论文。服务商可能收费。点 **保存设置** 后开始使用。只阅读、写批注或粘贴 LaTeX 导出 Word，无需配置。
 
@@ -57,13 +57,20 @@ python3 serve.py
 
 这是给开源版用户的公开建议。按自己账号已开通的模型选择。检测通过只代表当前样例符合预期，重要公式请对照原图。
 
-| 服务商 | 快速问答、翻译 | 深度问答、导读 | 公式识别、图表、扫描页 |
+| 用途 | [阿里云百炼·北京](https://help.aliyun.com/zh/model-studio/get-api-key) | [OpenAI](https://platform.openai.com/api-keys) | [本机 Ollama](https://docs.ollama.com/api/openai-chat-completions) |
 | --- | --- | --- | --- |
-| [阿里云百炼·北京](https://help.aliyun.com/zh/model-studio/get-api-key) | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) |
-| [OpenAI](https://platform.openai.com/api-keys) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | gpt-5.4-mini |
-| [本机 Ollama](https://docs.ollama.com/api/openai-chat-completions) | qwen3-vl:4b | qwen3-vl:4b | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+| 快速问答 | [qwen-flash](https://help.aliyun.com/zh/model-studio/qwen-flash) | [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | [qwen3-vl:4b](https://ollama.com/library/qwen3-vl:4b) |
+| 深度问答、导读 | [qwen-plus](https://help.aliyun.com/zh/model-studio/qwen-plus) | [gpt-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | qwen3-vl:4b |
+| 实时划译 | qwen-plus | gpt-5.4-mini | qwen3-vl:4b |
+| 双语阅读 | qwen-plus | gpt-5.4 | qwen3-vl:4b |
+| 公式识别 | [qwen3-vl-plus](https://help.aliyun.com/zh/model-studio/qwen3-vl-plus) | gpt-5.4-mini | qwen3-vl:4b |
+| 图表解读、扫描页 | qwen3-vl-plus | gpt-5.4-mini | qwen3-vl:4b |
 
-**中文阅读入门**建议先试百炼北京预设。其他地域请按[官方说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)填写同地域的接口与密钥。**不便外发的材料**建议在本机启动 Ollama，运行 `ollama pull qwen3-vl:4b`，再选「本机模型」。请先确认电脑能运行该模型。如果只有文字模型，请留空视觉栏。双语和导读要求模型按指定格式返回 JSON，若只有这两项失败，可换相应的模型单独重测。
+**只用一家**就可以配置全部功能。希望混搭时，可以先选百炼，让千问处理文字与公式。展开 **分别设置公式与图表服务商**，把 **图表解读** 改为 OpenAI，填入该服务的密钥，单独检测图表后保存。公式也能独立指定。切换服务商会重设对应的模型和密钥。单独指定的接口接收相关图片和本次问题材料，不附带之前的对话轮次。请求失败不会切换到其他服务商。
+
+**推荐依据**　用自制样本做小规模对照时，qwen3-vl-plus 保留了四道公式的数学结构，gpt-5.4-mini 读对了三张图表。针对 qwen-flash 出现术语偏差的两段计量材料，qwen-plus 复测后保留了关键含义。样本有限，读论文时仍要对照原文检查百分比与百分点、因果表述、图例归属和数学符号。
+
+**中文阅读入门**建议先试百炼北京预设。其他地域请按[官方说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)填写同地域的接口与密钥。**不便外发的材料**建议在本机启动 Ollama，运行 `ollama pull qwen3-vl:4b`，再选「本机模型」。请先确认电脑能运行该模型。如果只有文字模型，请留空「公式识别」和「图表解读」。双语和导读要求模型按指定格式返回 JSON，若只有这两项失败，可换相应的模型单独重测。
 
 | 功能 | 使用的模型与材料 |
 |---|---|
@@ -73,9 +80,9 @@ python3 serve.py
 | 双语、仅译文 | 根据本机文字层分段，按阅读位置分批请求并缓存译文。可能预读相邻页。复杂多栏、跨页图表和扫描件需对照原文。 |
 | 辅助导读 | 确认后发送抽取的各页文字摘录，至多约三万字。模型生成导读，能匹配原文的证据提供页码跳转。 |
 
-一套设置共用一个接口。深度和翻译留空时分别使用快速模型。未填写视觉模型时不发送图片。只发送有权分享的材料，实际费用取决于你的服务商。
+深度问答、实时划译留空时沿用快速模型，双语阅读留空时沿用实时划译模型。留空任一图片模型会停用对应任务。只发送有权分享的材料，实际费用取决于你的服务商。
 
-**保护密钥**　私人密钥和未发表的论文建议用[本机版](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest)。网页直连要求服务商允许浏览器跨域访问。本机版由本机服务转发请求，选择云模型仍会把必要材料发送给该服务商。阅读台仅记住服务商预设和目标语言，密钥、自定义地址与编辑过的模型名在刷新后需重填。切换服务商会清空密钥输入框。不要在地址或公开 Issue 里粘贴密钥。可参考 [OpenAI 密钥安全建议](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)。
+**保护密钥**　私人密钥和未发表的论文建议用[本机版](https://github.com/dhtm6188-dot/TopSight-Reader/releases/latest)。网页直连要求服务商允许浏览器跨域访问。本机版由本机服务转发请求，选择云模型仍会把必要材料发送给该服务商。阅读台仅记住服务商预设和目标语言，密钥、自定义地址与编辑过的模型名在刷新后需重填。切换主服务商会清空全部密钥输入框。单独指定的公式或图表接口仅在当前会话有效，除本机免密服务外，需另填对应密钥。不要在地址或公开 Issue 里粘贴密钥。可参考 [OpenAI 密钥安全建议](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)。
 
 ## 存储与迁移
 
@@ -97,6 +104,7 @@ node tests/reader.cjs
 node tests/reading.cjs
 node tests/model.cjs
 node tests/setup.cjs
+node tests/providers.cjs
 python3 tests/subpath.py
 ```
 

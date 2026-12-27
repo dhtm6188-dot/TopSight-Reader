@@ -613,3 +613,63 @@ body.academic-reading .flow-pair-head > .reader-bookmark-mark:hover .reader-book
     gap: 6px;
   }
 }
+
+#routing {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+#routing summary {
+  cursor: pointer;
+  font: 600 13px/1.5 var(--sans);
+  color: var(--accent);
+}
+#routing .route-box {
+  border: 1px solid var(--border);
+  padding: 2px 12px 8px;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+#routing .route-choice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#routing select {
+  color: var(--text);
+  background: var(--card);
+  font: 500 13px var(--sans);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px;
+  max-width: 100%;
+}
+#settings #model-fields .model-field {
+  margin: 7px 0;
+}
+#settings #model-fields .model-field small {
+  font-size: 11px;
+}
+#settings #route-help,
+#settings #edition-help {
+  margin-bottom: 3px;
+}
+#settings #checks .probe small {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 761px) {
+  #settings .setup-columns {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+  #settings .setup-checks {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  #settings .setup-fields,
+  #settings .setup-checks {
+    padding-top: 13px;
+  }
+}

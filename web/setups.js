@@ -1,4 +1,4 @@
-// Public examples for the community edition. One endpoint per session.
+// Public examples for the community edition. Each image task may use its own connection.
 export function presets() {
   return {
     qwen: {
@@ -12,8 +12,10 @@ export function presets() {
       endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
       fast: 'qwen-flash',
       deep: 'qwen-plus',
-      translation: 'qwen-flash',
-      vision: 'qwen3-vl-plus',
+      translation: 'qwen-plus',
+      bilingual: 'qwen-plus',
+      formula: 'qwen3-vl-plus',
+      chart: 'qwen3-vl-plus',
     },
     openai: {
       label: 'OpenAI',
@@ -27,7 +29,9 @@ export function presets() {
       fast: 'gpt-5.4-mini',
       deep: 'gpt-5.4',
       translation: 'gpt-5.4-mini',
-      vision: 'gpt-5.4-mini',
+      bilingual: 'gpt-5.4',
+      formula: 'gpt-5.4-mini',
+      chart: 'gpt-5.4-mini',
     },
     ollama: {
       label: trUI('Ollama · On device', 'Ollama · 本机模型'),
@@ -41,19 +45,23 @@ export function presets() {
       fast: 'qwen3-vl:4b',
       deep: 'qwen3-vl:4b',
       translation: 'qwen3-vl:4b',
-      vision: 'qwen3-vl:4b',
+      bilingual: 'qwen3-vl:4b',
+      formula: 'qwen3-vl:4b',
+      chart: 'qwen3-vl:4b',
     },
     custom: {
       label: trUI('Custom API', '自定义接口'),
       info: trUI(
-        'Use a Chat Completions compatible endpoint. For text-only models, leave Vision empty.',
-        '使用兼容 Chat Completions 的接口。只有文字模型时，请留空视觉模型。',
+        'Use a Chat Completions compatible endpoint. For text-only models, leave both image fields empty.',
+        '使用兼容 Chat Completions 的接口。只用文字模型时，留空两个图片模型。',
       ),
       endpoint: '',
       fast: '',
       deep: '',
       translation: '',
-      vision: '',
+      bilingual: '',
+      formula: '',
+      chart: '',
     },
   };
 }
@@ -66,23 +74,21 @@ export function roles() {
       trUI('In-depth chat', '深度问答'),
       trUI('Methods, evidence and the reading guide', '研究方法、证据和辅助导读'),
     ],
+    ['translation', trUI('Live translation', '实时划译'), trUI('Selected passages', '划选的短段落')],
     [
-      'translation',
-      trUI('Translation', '翻译'),
-      trUI('Live and bilingual translation', '实时划译、双语阅读'),
+      'bilingual',
+      trUI('Bilingual reading', '双语阅读'),
+      trUI('Full pages and translation only', '整页双语和仅译文'),
     ],
-    [
-      'vision',
-      trUI('Vision', '视觉模型'),
-      trUI('Equation OCR, charts and scanned pages', '公式识别、图表问答、扫描页'),
-    ],
+    ['formula', trUI('Equation OCR', '公式识别'), trUI('Equation images to LaTeX', '公式图片转 LaTeX')],
+    ['chart', trUI('Chart reading', '图表解读'), trUI('Visual questions and scans', '图表问答与扫描页')],
   ];
 }
-
+export const imageRoles = ['formula', 'chart'];
 export function modelFor(s, role) {
-  if (role === 'vision') return s.vision;
-  if (role === 'deep') return s.deep || s.fast;
-  if (role === 'translation') return s.translation || s.fast;
+  if (imageRoles.includes(role)) return s[role];
+  if (role === 'bilingual') return s.bilingual || s.translation || s.fast;
+  if (role === 'deep' || role === 'translation') return s[role] || s.fast;
   return s.fast;
 }
 
@@ -95,8 +101,8 @@ export function supportsImages(id) {
 
 export function visionWarning() {
   return trUI(
-    'Set a vision model for pictures. No image was sent. Pasting LaTeX still works offline.',
-    '请配置能读图的视觉模型。图片未发送，粘贴 LaTeX 仍可离线使用。',
+    'Set an image-capable model for this task. No image was sent. Pasting LaTeX still works offline.',
+    '请为这项功能设置能读图的模型。图片未发送，粘贴 LaTeX 仍可离线使用。',
   );
 }
 
@@ -132,9 +138,9 @@ export const checks = {
   deep: 'deep',
   translation: 'translation',
   guide: 'deep',
-  bilingual: 'translation',
-  formula: 'vision',
-  chart: 'vision',
+  bilingual: 'bilingual',
+  formula: 'formula',
+  chart: 'chart',
 };
 export function checkLabels() {
   return {
