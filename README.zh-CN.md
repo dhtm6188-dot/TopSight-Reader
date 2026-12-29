@@ -8,9 +8,11 @@
 
 本项目独立开发，与 OpenAI 无隶属关系。
 
-[![中文版短片预览，从课件里的表格到两组成绩的分布](docs/demo-zh.gif)](docs/demo-zh.mp4)
+[![中文版短片预览，从课件里的表格到两组成绩的分布](docs/demo-zh.webp)](docs/demo-zh.mp4)
 
-[播放 27 秒完整短片，含配乐](docs/demo-zh.mp4) · 片中的动态分布图为演示动画。点击阅读台的「示例论文」可以在原文旁查看预写问答。
+[原尺寸动图 · 1920 × 1080](https://raw.githubusercontent.com/dhtm6188-dot/TopSight-Reader/main/docs/demo-zh.webp) · [27 秒有声完整版](docs/demo-zh.mp4) · [轻量 GIF](https://raw.githubusercontent.com/dhtm6188-dot/TopSight-Reader/main/docs/demo-zh.gif)
+
+片中的动态分布图为演示动画。点击阅读台的「示例论文」可以在原文旁查看预写问答。
 
 ## 不用密钥，先读一篇
 

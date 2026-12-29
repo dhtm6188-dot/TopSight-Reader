@@ -8,9 +8,11 @@ I wanted to keep reading that way, with my own library and my choice of model. *
 
 This is an independent project, unaffiliated with OpenAI.
 
-[![Preview of TopSight Reader comparing two sets of quiz scores](docs/demo-en.gif)](docs/demo-en.mp4)
+[![Preview of TopSight Reader comparing two sets of quiz scores](docs/demo-en.webp)](docs/demo-en.mp4)
 
-[Watch the full 27-second film with sound](docs/demo-en.mp4). The animated score plot illustrates the example. Select **Demo** in the reader to explore the paper and its prewritten Q&A.
+[Full-size animation · 1920 × 1080](https://raw.githubusercontent.com/dhtm6188-dot/TopSight-Reader/main/docs/demo-en.webp) · [Full 27-second film with sound](docs/demo-en.mp4) · [Smaller GIF](https://raw.githubusercontent.com/dhtm6188-dot/TopSight-Reader/main/docs/demo-en.gif)
+
+The animated score plot illustrates the example. Select **Demo** in the reader to explore the paper and its prewritten Q&A.
 
 ## Try it without a key
 

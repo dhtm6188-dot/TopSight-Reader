@@ -25,6 +25,15 @@ def check(p, rel):
         return
     if p.suffix in SKIP and rel.parts[0]=='docs':
         return
+    if name in {'docs/demo-en.webp', 'docs/demo-zh.webp'}:
+        # Accept only the two animated previews, without optional metadata chunks.
+        data=p.read_bytes()
+        if (data[:4] != b'RIFF' or data[8:16] != b'WEBPVP8X'
+                or int.from_bytes(data[4:8], 'little') + 8 != len(data)
+                or data[20:21] not in (b'\x02', b'\x12')
+                or data[30:34] != b'ANIM' or data[44:48] != b'ANMF'):
+            blocks.append((name, 'invalid animation or embedded metadata'))
+        return
     try:
         text = p.read_text(encoding='utf-8')
     except UnicodeDecodeError:
